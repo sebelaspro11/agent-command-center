@@ -1,0 +1,12 @@
+{
+  "id": "0fd18bf51c",
+  "created_utc": "2026-12-02T09:32:38Z",
+  "case": "MY-CYBERATTACK-2026",
+  "finding_class": "report-section-missing",
+  "skill": "reporting",
+  "lesson": "Write the required sections in order, even when a section is empty. A missing contradictions section reads as 'none found' when it may mean 'not looked for'.",
+  "evidence": "absent: findings",
+  "gate": "pass",
+  "gate_problems": [],
+  "status": "proposed"
+}

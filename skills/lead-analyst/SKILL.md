@@ -92,3 +92,5 @@ deliverable, status, strongest finding, limitation).
 Its child-time-budget advice assumes children are killed at ~5 minutes. This
 runtime allows longer children, so keep the write-early habit but do not force
 the split. See `references/PROVENANCE.md`.
+
+<!-- learning:append-below -->

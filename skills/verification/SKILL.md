@@ -98,3 +98,5 @@ six-value result set rather than replacing it:
 `fact-checker.md` contributes extraction and source-quality tests. **Do not adopt
 its binary true/false verdict or its trust allowlist** — they are coarser than the
 three-axis model and carry no single-source cap. See `references/PROVENANCE.md`.
+
+<!-- learning:append-below -->

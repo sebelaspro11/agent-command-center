@@ -1,0 +1,12 @@
+{
+  "id": "1478bd0ad1",
+  "created_utc": "2026-12-02T09:32:38Z",
+  "case": "MY-CYBERATTACK-2026",
+  "finding_class": "quote-drift",
+  "skill": "web-osint",
+  "lesson": "Quote from the capture, not from memory. Copy the passage out of the retrieved text; if the exact words are not there, record the claim as unsupported rather than paraphrasing into a quote.",
+  "evidence": "5 excerpt(s) not found in the capture (90.4% matched)",
+  "gate": "pass",
+  "gate_problems": [],
+  "status": "proposed"
+}

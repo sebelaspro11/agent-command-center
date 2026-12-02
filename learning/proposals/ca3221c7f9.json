@@ -1,0 +1,12 @@
+{
+  "id": "ca3221c7f9",
+  "created_utc": "2026-12-02T09:32:38Z",
+  "case": "MY-CYBERATTACK-2026",
+  "finding_class": "capture-gap",
+  "skill": "web-osint",
+  "lesson": "Capture before citing. Fetch the URL into evidence/ and record its hash before it appears in a record. A citation without a capture is not a source.",
+  "evidence": "15 cited URL(s) have no capture",
+  "gate": "pass",
+  "gate_problems": [],
+  "status": "proposed"
+}

@@ -229,6 +229,28 @@ def load_evidence(case: Path) -> tuple[dict, dict]:
     return manifest, pages
 
 
+DISCIPLINE_BY_ID = (
+    (re.compile(r"^WO-F-"), "web-osint"),
+    (re.compile(r"^SOC-"), "socmint"),
+    (re.compile(r"^DW-"), "darkweb"),
+)
+
+
+def discipline_of(record: dict) -> str | None:
+    """Which collector produced this record, from its finding id.
+
+    The id prefix is the only reliable attribution: a records file mixes all
+    three disciplines. Without this, one bad citation is blamed on every
+    collector at once and the learning step writes the same lesson three times.
+    """
+    rid = str(record.get("id") or record.get("finding_id") or "")
+    for pattern, skill in DISCIPLINE_BY_ID:
+        if pattern.match(rid):
+            return skill
+    explicit = str(record.get("discipline") or "").strip().lower()
+    return explicit or None
+
+
 def load_records(case: Path) -> tuple[list[dict], dict]:
     """The authoritative record set, plus notes about what was skipped.
 
@@ -316,10 +338,26 @@ def check_evidence(case: Path, records: list[dict], manifest: dict,
                 continue
         ok_count += 1
 
+    by_discipline: dict[str, int] = {}
+    for rec in cited:
+        url = rec["url"]
+        meta = manifest.get(url)
+        bad = (not meta) or (meta.get("file") and
+                             not (pdir / meta["file"]).is_file())
+        if meta and not bad:
+            f = pdir / meta.get("file", "")
+            expected = meta.get("sha256")
+            if expected and expected not in capture_hashes(f):
+                bad = True
+        if bad:
+            d = discipline_of(rec) or "unknown"
+            by_discipline[d] = by_discipline.get(d, 0) + 1
+
     total = len(cited)
     out["detail"] = {
         "cited": total,
         "verified": ok_count,
+        "failures_by_discipline": by_discipline,
         "no_manifest_entry": len(no_entry),
         "hash_mismatch": len(bad_hash),
         "capture_missing": len(file_missing),
@@ -369,9 +407,22 @@ def check_quotes(records: list[dict], pages: dict) -> dict:
             "excerpt": exc[:90],
         })
 
+    by_discipline: dict[str, int] = {}
+    for rec in records:
+        exc = (rec.get("exc") or "").strip()
+        url = rec.get("url")
+        page = pages.get(url) if url else None
+        if not exc or page is None:
+            continue
+        if exc in page or (normalise(exc) and normalise(exc) in normalise(page)):
+            continue
+        d = discipline_of(rec) or "unknown"
+        by_discipline[d] = by_discipline.get(d, 0) + 1
+
     out["detail"] = {
         "checked": checked,
         "exact_match": strict,
+        "failures_by_discipline": by_discipline,
         "normalised_match": normalized,
         "not_found": len(failures),
         "unverifiable_no_capture": unverifiable,

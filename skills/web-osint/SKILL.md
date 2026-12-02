@@ -106,3 +106,5 @@ second — record the hash and timestamp in `collection/collection-log.md`.
 use them.** Identifying a person from a photograph is re-identification and is
 out of scope for this project. Same for any paid or account-gated service.
 See `references/PROVENANCE.md`.
+
+<!-- learning:append-below -->

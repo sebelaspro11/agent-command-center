@@ -87,3 +87,5 @@ Its rules are weaker than this role's on one point and the local rule wins: an
 interaction graph showing that two accounts talked is an `OBS-` observation here,
 never a `REL-` edge. No edge without a graded evidence reference.
 See `references/PROVENANCE.md`.
+
+<!-- learning:append-below -->

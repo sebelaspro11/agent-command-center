@@ -79,3 +79,5 @@ omit it and say why. See `references/PROVENANCE.md`.
 `cases/<CASE>/reports/<case>-report.md`, ending with an explicit human-review
 line. Return to the Lead: coverage counts, the contradictions you preserved, and
 every place you refused to state something the evidence did not support.
+
+<!-- learning:append-below -->

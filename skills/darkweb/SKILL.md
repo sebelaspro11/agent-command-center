@@ -74,3 +74,5 @@ passage of time never move a claim up a rung.
 `cases/<CASE>/analysis/darkweb-findings.md` — access statement (what you could and
 could not reach, and why), claim records with rungs, lifecycle timeline, gaps.
 Return to the Lead: each claim, its rung, and what would be needed to move it up.
+
+<!-- learning:append-below -->

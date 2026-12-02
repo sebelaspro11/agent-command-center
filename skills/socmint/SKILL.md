@@ -82,3 +82,5 @@ caveats stated instead of a sentiment score, ranked evidence) and run it with
 Do not adopt their profiling skills (audience research, influencer prospecting,
 comment mining). Those infer personal attributes about named people, which this
 role's rules forbid. See `references/PROVENANCE.md`.
+
+<!-- learning:append-below -->
