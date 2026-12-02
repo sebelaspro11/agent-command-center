@@ -107,11 +107,4 @@ use them.** Identifying a person from a photograph is re-identification and is
 out of scope for this project. Same for any paid or account-gated service.
 See `references/PROVENANCE.md`.
 
-<!-- learning:append-below -->## Lessons from previous runs
-
-Generated from measured failures. Additive only; the method above
-is human-owned and takes precedence.
-
-### Lesson 1
-
-Capture before citing. Fetch the URL into evidence/ and record its hash before it appears in a record. A citation without a capture is not a source.
+<!-- learning:append-below -->

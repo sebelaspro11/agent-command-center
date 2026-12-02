@@ -8,5 +8,7 @@
   "evidence": "15 cited URL(s) have no capture",
   "gate": "pass",
   "gate_problems": [],
-  "status": "proposed"
+  "status": "applied",
+  "applied_utc": "2026-12-02T09:33:02Z",
+  "commit": "[master 710be6d] learn: web-osint \u2014 lesson from MY-CYBERATTACK-2026"
 }

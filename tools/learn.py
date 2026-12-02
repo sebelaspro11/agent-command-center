@@ -147,13 +147,16 @@ def append_lesson(current: str, lesson: str) -> str:
     body = tail.strip("\n")
 
     if SECTION_TITLE not in body:
-        body = (body + f"\n\n{SECTION_TITLE}\n\n"
+        body = (body.rstrip("\n") + f"\n\n{SECTION_TITLE}\n\n"
                 "Generated from measured failures. Additive only; the method above\n"
                 "is human-owned and takes precedence.\n").lstrip("\n")
 
     existing = len(re.findall(r"^### Lesson \d+", body, re.M))
-    entry = f"\n\n### Lesson {existing + 1}\n\n{lesson.strip()}\n"
-    return head + MARKER + body.rstrip("\n") + entry
+    entry = f"### Lesson {existing + 1}\n\n{lesson.strip()}\n"
+    # Keep the marker on its own line: it delimits the human and machine
+    # regions, and gluing a heading to it makes the boundary unreadable and
+    # turns a pure append into a one-line edit of the marker itself.
+    return head + MARKER + "\n\n" + body.rstrip("\n") + "\n\n" + entry
 
 
 # ---------------------------------------------------------------------------
