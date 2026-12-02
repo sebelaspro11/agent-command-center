@@ -175,4 +175,23 @@ if [[ -f "$WORKSPACE/$REPORT_REL" ]]; then
 else
   echo "report: MISSING — $REPORT_REL was not written" >&2
 fi
+
+# Phase 2 of the learning loop: score the case from its artefacts and record
+# why it underperformed. Read-only against the case, writes only under
+# cases/<CASE>/analysis/. Never fails the run — the investigation already
+# happened, and a scorer error must not be reported as an investigation error.
+echo
+echo "--- retrospective ---"
+RETRO_OUT="$(python3 "$WORKSPACE/tools/retrospective.py" "$CASE" 2>&1)"
+RETRO_RC=$?
+printf '%s\n' "$RETRO_OUT" | sed 's/^/  /'
+if [[ $RETRO_RC -eq 0 ]]; then
+  echo "  verdict: pass"
+else
+  echo "  verdict: fail — see cases/$CASE/analysis/retrospective.md" >&2
+fi
+echo
+echo "to turn findings into reviewable lessons:"
+echo "  python3 tools/learn.py propose --case $CASE"
+
 echo "done. full output: $LOG"

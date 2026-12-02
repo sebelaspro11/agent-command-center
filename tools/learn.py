@@ -256,13 +256,23 @@ def save(record: dict) -> None:
 
 def do_apply(pid: str) -> int:
     record = get(pid)
-    if record["status"] == "applied":
-        print(f"{pid} is already applied")
-        return 0
-
     skill = record["skill"]
     path = skill_path(skill)
     current = path.read_text(encoding="utf-8")
+
+    # Trust the file, not the record. A lesson can be git-reverted out of the
+    # skill while the queue still says "applied", and re-applying must work.
+    already = record["lesson"].strip().lower() in existing_lessons(skill)
+    if already:
+        if record["status"] != "applied":
+            record.update(status="applied", applied_utc=record.get("applied_utc") or now())
+            save(record)
+        print(f"{pid} is already present in skills/{skill}/SKILL.md")
+        return 0
+    if record["status"] == "applied":
+        record["status"] = "proposed"
+        record["applied_utc"] = None
+        save(record)
     proposed = append_lesson(current, record["lesson"])
 
     problems = gate(skill, current, proposed)

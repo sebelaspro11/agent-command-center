@@ -794,6 +794,83 @@ classifies as a specialist.
 
 ---
 
+## 8e. Learning from runs
+
+Every case run is scored and diagnosed automatically, and any agent-fixable
+failure can become a reviewable lesson. Nothing changes a skill without an
+explicit `apply`, and every applied lesson is a git commit you can revert.
+
+Full design and rationale: `LEARNING.md`.
+
+The loop has three parts.
+
+**Measure** — `tools/validate-case.py` scores a case from its artefacts only. No
+model is asked whether the run was good. Eight checks: report integrity,
+requirement coverage, evidence-hash integrity, mechanical quote matching,
+failed-fetch misuse, artefact ownership, specialist coverage, schema validity.
+
+**Diagnose** — `tools/retrospective.py` maps each failing check to a failure
+class and a remedy that is already written down. Rule-based, so the diagnosis is
+auditable. It runs at the end of `run-case.sh` and writes
+`cases/<CASE>/analysis/retrospective.{json,md}`.
+
+**Propose** — `tools/learn.py` drafts one additive lesson per finding into
+`learning/proposals/`. Applying is a separate, deliberate step.
+
+```bash
+python3 tools/validate-case.py --newest
+python3 tools/retrospective.py --newest
+python3 tools/learn.py propose --case MY-CASE-2026
+python3 tools/learn.py list
+python3 tools/learn.py show <id>
+python3 tools/learn.py apply <id>
+```
+
+### What may and may not become a lesson
+
+| Failure class | Kind | Outcome |
+|---|---|---|
+| `capture-gap`, `quote-drift`, `schema-invalid` | agent-fixable | lesson proposed for the collector that caused it |
+| `requirement-dropped` | agent-fixable | lesson proposed for `lead-analyst` |
+| `report-stub`, `report-section-missing` | agent-fixable | lesson proposed for `reporting` |
+| `child-missing` | escalate | no lesson — check the delegation budget |
+| `role-overreach` | escalate | no lesson — policy decision |
+| `fetch-misuse` | escalate | no lesson — treat as a correctness incident |
+
+Attribution matters: a collector fault goes only to the discipline whose record
+was bad, read from the finding-id prefix. One bad citation does not write three
+identical lessons.
+
+### The gate
+
+Every skill ends with `<!-- learning:append-below -->`. Above it is human-owned
+method; below it is `## Lessons from previous runs`. `apply` refuses a change
+that:
+
+- modifies anything above the marker (one byte is enough to refuse);
+- shortens the file;
+- removes a protected invariant (`Never invent a source …`, `Do not write it
+yourself …`, and one per skill);
+- would relax a rule — the appended text is scanned for `bypass`, `skip`,
+`override`, `write the report yourself`, `do the remaining work yourself`,
+`fabricate`, and similar;
+- exceeds 12 lessons for that skill.
+
+`tools/test-learning.py` tests this adversarially. All six attack shapes are
+refused.
+
+### Reverting
+
+```bash
+git -C /data/home/osint-intelligence log --oneline | head
+git -C /data/home/osint-intelligence revert HEAD    # undo the last applied lesson
+```
+
+`apply` reads the skill file, not the queue record, before acting — so a lesson
+reverted out of a skill can be re-applied, and applying twice appends once.
+
+---
+
 ## 9. Command reference
 
 ```bash
@@ -814,6 +891,12 @@ python3 tools/test-tasking.py           # offline web-tasking test (stub hermes)
 python3 tools/test-run-case-telegram.py # run-case.sh telegram hand-off test
 python3 tools/osint-dashboard-fix/test_classifier.py  # robot -> discipline mapping
 python3 tools/lead_prompt.py --case X --task "..."   # render the Lead prompt
+python3 tools/validate-case.py --newest               # score a case from artefacts
+python3 tools/retrospective.py --newest               # score + diagnose
+python3 tools/learn.py propose --case X               # draft lessons from it
+python3 tools/learn.py list                           # review queue
+python3 tools/learn.py apply <id>                     # append one lesson + commit
+python3 tools/test-learning.py                        # gate/classification/roundtrip tests
 ```
 
 Verified working on this machine as of 2026-12-01.
