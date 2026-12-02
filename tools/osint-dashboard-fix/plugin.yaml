@@ -1,0 +1,12 @@
+name: osint-dashboard
+version: "1.0.0"
+description: "Stream Hermes COMMAND and specialist OSINT subagent lifecycle events to the OSINT 3D dashboard."
+author: "osint-intelligence-dashboard"
+provides_hooks:
+  - pre_llm_call
+  - post_llm_call
+  - pre_tool_call
+  - post_tool_call
+  - subagent_start
+  - subagent_stop
+  - on_session_end

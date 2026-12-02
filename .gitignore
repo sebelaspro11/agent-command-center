@@ -1,0 +1,19 @@
+# Local scratch and virtualenvs — never tracked
+.tmp/
+**/venv/
+**/__pycache__/
+*.pyc
+.codewhale/
+.agents/
+.claude/
+.hermes/
+
+# Run output: logs, usage JSON, captured evidence pages
+logs/
+cases/*/evidence/pages/
+cases/*/evidence/*.json
+*.usage.json
+
+# Secrets must never enter git
+.env
+*.env

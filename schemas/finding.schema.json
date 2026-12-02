@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://osint-intelligence.local/schemas/finding.schema.json",
+  "title": "OSINT finding record",
+  "description": "One atomic assertion collected by a discipline. One claim per record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "finding_id",
+    "requirement_id",
+    "discipline",
+    "description",
+    "url",
+    "collected_utc",
+    "excerpt",
+    "verification_status",
+    "confidence"
+  ],
+  "properties": {
+    "finding_id": {
+      "type": "string",
+      "pattern": "^(WO-F|SOC|DW)-[0-9]{3,}$"
+    },
+    "requirement_id": {
+      "type": "string",
+      "pattern": "^RQ-[0-9]{2}$"
+    },
+    "discipline": {
+      "enum": ["web-osint", "socmint", "darkweb"]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10,
+      "description": "The atomic assertion, stated once, without hedging or interpretation."
+    },
+    "assertion_class": {
+      "enum": ["fact-eligible", "claim-by-interested-party", "indicator"],
+      "description": "fact-eligible = a source with direct access asserts it; claim = asserted by a party with an interest; indicator = technical artefact, not a fact about the incident."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "published_utc": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2})?Z)?$"
+    },
+    "collected_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "excerpt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Verbatim text supporting the description. No paraphrase."
+    },
+    "entities": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "verification_status": {
+      "enum": ["unverified", "single-source", "corroborated", "contested", "orphaned"],
+      "description": "Collector-assigned and provisional. Verification may change it; no one else may."
+    },
+    "confidence": {
+      "enum": ["High", "Moderate", "Low"]
+    },
+    "provenance_note": {
+      "type": "string",
+      "description": "Who originally said it, and whether the origin was reached or only a repeater."
+    },
+    "access_failure": {
+      "type": ["string", "null"],
+      "description": "If the source could not be retrieved, why. The failure is itself a finding."
+    }
+  }
+}
