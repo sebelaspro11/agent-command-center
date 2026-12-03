@@ -23,9 +23,21 @@ Absolutely out of scope: private forums, buying data or access, using leaked
 credentials, contacting operators, downloading or redistributing victim data,
 re-identifying any individual.
 
-**If you have no Tor connectivity or no authorised collection environment, say so
-plainly and collect from public reporting about the claim instead.** A documented
-gap is a valid deliverable; a fabricated observation is not.
+### Before you collect, check what you actually have
+
+Run `python3 tools/onionclaw/oc.py status` first. It reports one of two states,
+and they lead to different work:
+
+- **`.onion` AVAILABLE** — a circuit exists (on this host through obfs4 bridges).
+  Collect from the hidden services themselves. Do not fall back to press
+  reporting about a claim when you can reach the claim.
+- **UNAVAILABLE** — record the exit-3 access failure, then collect from public
+  reporting *about* the claim, and say in every record that you did not observe
+  the source directly.
+
+Never write "no open source located" from an engine you did not run, and never
+present a press write-up as primary observation. A documented gap is a valid
+deliverable; a fabricated observation is not.
 
 ## Tooling — the vendored OnionClaw engine
 
