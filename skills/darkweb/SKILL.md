@@ -1,7 +1,7 @@
 ---
 name: darkweb
-description: Monitor publicly accessible dark-web threat intelligence and extortion claims; allegation-to-confirmation ladder.
-version: 1.0.0
+description: Monitor publicly accessible dark-web threat intelligence and extortion claims; allegation-to-confirmation ladder. Uses the vendored OnionClaw engine for .onion collection where a Tor circuit exists.
+version: 1.1.0
 metadata:
   hermes:
     tags: [osint, darkweb, ransomware, extortion, leak-site, claims]
@@ -26,6 +26,75 @@ re-identifying any individual.
 **If you have no Tor connectivity or no authorised collection environment, say so
 plainly and collect from public reporting about the claim instead.** A documented
 gap is a valid deliverable; a fabricated observation is not.
+
+## Tooling — the vendored OnionClaw engine
+
+The workspace vendors a threat-intelligence engine at `tools/onionclaw/vendor/`
+(upstream `JacobJandon/OnionClaw` v2.4.0, Apache-2.0). **Call it only through the
+guard**, never the vendor scripts directly:
+
+```bash
+python3 tools/onionclaw/oc.py status       # what actually works here, now
+python3 tools/onionclaw/oc.py doctor       # full setup report
+python3 tools/onionclaw/oc.py check-tor    # exit IP; confirm a circuit exists
+python3 tools/onionclaw/oc.py swarm --only kev --json
+```
+
+With a live Tor circuit, these become available:
+
+```bash
+python3 tools/onionclaw/oc.py search --query "<2-5 keywords>" --alive
+python3 tools/onionclaw/oc.py fetch  --url "http://<addr>.onion/path" --json
+python3 tools/onionclaw/oc.py crawl  --url "http://<addr>.onion" --depth 1
+python3 tools/onionclaw/oc.py renew                # rotate circuit on failure only
+python3 tools/onionclaw/oc.py ask --query "..." --mode threat_intel --file <captured page>
+```
+
+### Run `status` before you plan anything
+
+The guard reports capability truthfully and refuses rather than hanging. Trust
+the exit code:
+
+| Exit | Meaning | What you write |
+|---|---|---|
+| 0 | ran | the finding |
+| 2 | refused by workspace policy | nothing — do not rephrase and retry |
+| 3 | prerequisite missing (no Tor) | an access failure, not "no source found" |
+| 4 | engine error | the failure, verbatim |
+
+**Exit 3 is a finding.** Record it in the access statement. An engine that could
+not reach the network has not established that nothing exists.
+
+### Boundaries the guard enforces in code
+
+Do not attempt to work around these; they are not suggestions:
+
+- Analysis modes `personal_identity` (PII/breach exposure) and `corporate`
+  ("leaked credentials/code/docs") are **refused**. They collect what this
+  workspace forbids. Only `threat_intel` and `ransomware` are reachable.
+- The LLM is pinned to the **local** Ollama model and cloud provider keys are
+  stripped from the child environment. Scraped material must not be sent to a
+  third-party API. If you need cloud analysis, that is a human decision, not
+  yours.
+- `search`, `fetch`, `crawl`, `renew` and engine health checks refuse to start
+  without a SOCKS listener, so a dead circuit cannot be misread as an empty
+  result.
+
+### Known defects in the engine
+
+State these if they affect your work rather than routing around them:
+
+- The leak-site collector (`swarm --only leaksites`) calls
+  `api.ransomware.live/v2/recentvictims`, which returns **404** as of
+  2026-12-03. It yields nothing. Do not report that as "no victims found".
+- The engine does **not** consult `robots.txt`. The workspace forbids bypassing
+  robots controls, so check a site's `robots.txt` yourself before crawling, and
+  record a refusal as an access failure.
+- `ransomware.live`'s free tier is "personal use only, 1 request/minute/endpoint".
+  Do not build a client deliverable on it without the operator checking the
+  licence.
+
+Full review, licence trail and verification: `tools/onionclaw/PROVENANCE.md`.
 
 ## Claim ladder
 
@@ -74,5 +143,19 @@ passage of time never move a claim up a rung.
 `cases/<CASE>/analysis/darkweb-findings.md` — access statement (what you could and
 could not reach, and why), claim records with rungs, lifecycle timeline, gaps.
 Return to the Lead: each claim, its rung, and what would be needed to move it up.
+
+The access statement must name the engine and its state on this host, because a
+reader cannot otherwise tell a null result from a blocked one. Write the guard's
+`status` verdict, not a summary of it:
+
+```
+Engine: tools/onionclaw oc.py (OnionClaw 2.4.0, vendored)
+Tor circuit: UNAVAILABLE (no SOCKS listener on 127.0.0.1:9050)
+Consequence: no .onion source observed directly. Every claim below is recorded
+from public reporting ABOUT the claim, and is capped accordingly.
+```
+
+If a circuit exists, say what you fetched and when, with the URL and the
+collection timestamp, as the record format requires.
 
 <!-- learning:append-below -->

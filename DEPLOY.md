@@ -110,6 +110,38 @@ previous copy). It is idempotent and touches no config, token or secret.
 Hermes loads plugins at process start, so a running gateway needs
 `hermes gateway restart` to pick up a changed plugin.
 
+## 4b. Prepare the dark-web engine
+
+```bash
+deploy/onionclaw-setup.sh --dry-run
+deploy/onionclaw-setup.sh
+python3 tools/onionclaw/oc.py status
+```
+
+This builds `tools/onionclaw/venv`, installs the engine's dependencies, and
+writes a `.env` that pins analysis to **local Ollama** with no cloud provider
+keys. It does not install Tor — that needs root, and a host without a circuit
+still gets the clearnet collectors, IOC extraction, ATT&CK mapping and STIX
+export.
+
+Read `oc.py status` before promising anyone `.onion` collection. It reports, per
+capability, what actually works on this host — including that the leak-site
+collector is broken against the current `api.ransomware.live` endpoint (404 as of
+2026-12-03). A host with a working Tor SOCKS listener on `127.0.0.1:9050`
+enables search, fetch and crawl with no code change; add `ControlPort 9051` for
+circuit rotation.
+
+If you want `.onion` access, run Tor on the same host:
+
+```bash
+sudo apt install tor
+# add to /etc/tor/torrc:  ControlPort 9051  /  CookieAuthentication 1
+sudo systemctl restart tor
+python3 tools/onionclaw/oc.py check-tor
+```
+
+Then re-run `oc.py status` and confirm it says AVAILABLE rather than assuming it.
+
 ## 5. Configure the environment
 
 ```bash
@@ -292,6 +324,14 @@ workspace rules require `role: "leaf"`.
 **`Blocked request. This host is not allowed.`** Vite is refusing the Host
 header. Add the hostname to `server.allowedHosts` in
 `dashboard/frontend/vite.config.js`.
+
+**`oc.py` exits 3 and says no Tor SOCKS listener.** Tor is not running on this
+host. That is a capability gap, not a bug: the engine refuses rather than
+timing out per search engine and returning an empty list. Start Tor, or record
+the access failure.
+
+**`oc.py` says deps MISSING.** Run `deploy/onionclaw-setup.sh`. The engine has its
+own venv; the system Python does not have `requests`.
 
 **Tasking returns 503.** No `OSINT_TASKING_TOKEN` is configured. That is the
 intended default, not a fault.

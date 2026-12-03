@@ -79,6 +79,15 @@ source**, not about whether the claim is true.
 and whether you reached the origin or only a repeater. `access_failure` records
 the reason when you could not reach it.
 
+## Tooling
+
+The vendored OnionClaw engine (`tools/onionclaw/`) is the collection instrument,
+reached only through `tools/onionclaw/oc.py`. The guard refuses breach/PII
+analysis modes, pins the model to local Ollama, and exits non-zero when there is
+no Tor circuit rather than returning an empty result. Check
+`python3 tools/onionclaw/oc.py status` before planning collection, and record its
+verdict in the access statement.
+
 ## Evidence rules
 
 - Never treat a criminal claim as fact. A claim repeated by five outlets is

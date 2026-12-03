@@ -415,10 +415,44 @@ tasking briefs:
 
 ### 6.3 The environment limit that is stated, not hidden
 
-There is no Tor connectivity on the reference host. The Dark Web desk reports on
-public reporting *about* a claim and must say it did not observe the source
-directly. The dashboard blurb says this on the desk itself, and the claim ladder
-(section 8.3) has no rung that a reporter can reach by repeating someone else.
+The Dark Web desk has a real collection engine (section 6.4), but a live Tor
+circuit is not guaranteed on every host, and on the reference host it is absent:
+the tor binary bootstraps to 10% and then every relay TLS handshake is dropped by
+egress filtering, while TLS to ordinary hosts on the same port succeeds.
+
+So the desk reports on public reporting *about* a claim and must say it did not
+observe the source directly. The dashboard blurb says this on the desk itself,
+the claim ladder (section 8.3) has no rung reachable by repeating someone else,
+and the engine's guard exits non-zero rather than returning an empty result. A
+blocked fetch and a genuine null are different findings and are never merged.
+
+### 6.4 Dark web collection engine
+
+`tools/onionclaw/` vendors OnionClaw v2.4.0 (Apache-2.0) — a Tor-routed search,
+fetch and crawl engine with IOC extraction, MITRE ATT&CK mapping, STIX 2.1
+export, risk scoring and entity graphing. The Dark Web Specialist reaches it only
+through `tools/onionclaw/oc.py`, which enforces the workspace's boundaries at the
+process boundary rather than trusting the prompt:
+
+| Enforcement | Mechanism |
+|---|---|
+| No breach/PII analysis | `ask.py` modes `personal_identity` and `corporate` are refused before the engine runs |
+| No case material to a third party | LLM pinned to local Ollama; cloud provider keys stripped from the child environment |
+| No silent null from a dead circuit | `search`/`fetch`/`crawl`/`renew` exit 3 without a SOCKS listener, instead of timing out per engine |
+
+Capability on the reference host, as reported by `oc.py status`:
+
+| Capability | State |
+|---|---|
+| `.onion` search, fetch, crawl, circuit rotation | **unavailable** — no Tor circuit; egress blocks relay TLS |
+| Clearnet collectors (CISA KEV) | available — 1,810 entries fetched live |
+| IOC extraction, ATT&CK mapping, STIX export, graph, risk | available |
+| Leak-site collector (`ransomware.live`) | **broken upstream** — endpoint returns 404 as of 2026-12-03 |
+| Local LLM analysis (`threat_intel`, `ransomware`) | available — `qwen3.5:4b` via Ollama |
+
+Two defects are carried openly rather than patched: the leak-site endpoint drift,
+and the engine not consulting `robots.txt` (the skill tells the child to check it
+itself). Licence trail, review method and verification: `tools/onionclaw/PROVENANCE.md`.
 
 ---
 
@@ -435,7 +469,7 @@ read the *skill*, never the role profile.
 | `lead-analyst` | Orchestrate the case: requirements, delegation, review | the delegation record; **not** the report |
 | `web-osint` | Open web pages, registries, filings; source hierarchy and per-claim corroboration | `analysis/web-osint-findings.md` |
 | `socmint` | Public social content: accounts, narratives, timelines, preservation | `analysis/socmint-findings.md` |
-| `darkweb` | Hidden services and extortion claims; allegation-to-confirmation ladder | `analysis/darkweb-findings.md` |
+| `darkweb` | Hidden services and extortion claims; allegation-to-confirmation ladder; guarded use of the vendored OnionClaw engine | `analysis/darkweb-findings.md` |
 | `verification` | Grade every finding on three axes; assign confidence | `analysis/verification-findings.md` |
 | `link-analysis` | Entities and documented relationships into a graph | `analysis/link-analysis-findings.md` |
 | `reporting` | Consolidate graded findings into one report, contradictions preserved | `reports/<case>-report.md` |
@@ -760,8 +794,14 @@ Stated because a system that hides its limits is graded the way it grades others
 
 - **No login on the dashboard.** A public tunnel exposes agent status, tool names
   and session IDs. Not evidence, but operational metadata.
-- **No Tor.** The Dark Web desk reports on public reporting about a claim and
-  says so. It cannot observe a hidden service directly.
+- **No Tor on the reference host.** Egress filtering drops TLS to Tor relays, so
+  the engine bootstraps to 10% and stops. Every `.onion` capability is reported
+  unavailable rather than empty. A host with a working circuit changes this
+  without a code change — the guard detects the SOCKS listener.
+- **The leak-site collector is broken upstream.** `api.ransomware.live/v2/recentvictims`
+  returns 404 as of 2026-12-03. Do not read its silence as "no victims".
+- **The engine does not honour `robots.txt`.** The Dark Web skill requires the
+  child to check it before crawling; that is a rule, not an enforced mechanism.
 - **`ANALYSIS` has no specialist.** The desk exists on the floor and lights up
   only as a fallback classification. Do not read its idleness as a fault.
 - **The delegation budget is finite.** Five concurrent children, a total one-shot
@@ -789,6 +829,7 @@ Stated because a system that hides its limits is graded the way it grades others
 | `dashboard/README.md` | the viewer's components and build |
 | `dashboard/MOTION.md` | floor plan, pose system, damping constants |
 | `tools/osint-dashboard-fix/INSTALL.md` | the event bridge's classification fix |
+| `tools/onionclaw/PROVENANCE.md` | the dark-web engine: what was taken, reviewed, restricted and found broken |
 | `tools/PUBLIC-ACCESS.md` | the public tunnel, with its security note |
 | `schemas/*.json` | the record contracts, in machine-readable form |
 | `templates/tasking-brief.md` | the blank brief to copy into a new case |

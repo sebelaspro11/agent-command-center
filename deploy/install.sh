@@ -147,7 +147,11 @@ Done. Next:
        "$ROOT/tools/start.sh"
        # or: sudo cp deploy/systemd/*.service /etc/systemd/system/ && systemctl daemon-reload
 
-  3. open http://127.0.0.1:5173 and give the agent work
+  3. prepare the dark-web engine (optional but recommended)
+       "$ROOT/deploy/onionclaw-setup.sh"
+       python3 "$ROOT/tools/onionclaw/oc.py" status
+
+  4. open http://127.0.0.1:5173 and give the agent work
        cd "$ROOT" && hermes -z "Hello"
 
 Full sequence, including the public-URL and security notes: DEPLOY.md

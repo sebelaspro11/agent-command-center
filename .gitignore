@@ -23,6 +23,12 @@ tudm-drug-cases/
 
 *.usage.json
 
+# OnionClaw engine runtime: its venv, its .env, its SQLite observation store
+tools/onionclaw/venv/
+tools/onionclaw/vendor/.env
+tools/onionclaw/vendor/*.db
+onionclaw.db
+
 # Secrets must never enter git
 .env
 *.env

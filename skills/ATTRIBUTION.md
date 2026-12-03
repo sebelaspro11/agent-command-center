@@ -14,6 +14,7 @@ of them. Nothing here was executed; every file was read before it was copied.
 | 5 | `skilldb.dev/skills/data-ai-skills/data-visualization` | none stated | **refused** | superseded by #6 |
 | 6 | `github.com/nimrodfisher/data-analytics-skills` | MIT | **accepted** | `skills/reporting/references/` (3 skills) |
 | 7 | `github.com/JuliusBrussee/caveman` | Apache-2.0 | **partial** | `skills/caveman/`, `skills/ultracave/`, `skills/megacave/` (output-style only) |
+| 8 | `github.com/JacobJandon/OnionClaw` | Apache-2.0 | **accepted** | `tools/onionclaw/vendor/` (engine), `skills/darkweb/` (boundaries) |
 
 ## Role mapping
 
@@ -124,3 +125,39 @@ verification register would be a corrupted register, and the evidence rules in
 **Claim discipline.** Upstream quotes large savings (42.9%, 1.4–2.4×, and a
 Terminal-Bench table). Those are upstream's numbers for upstream's harness and
 models, not measurements here. Nothing in this workspace repeats them as fact.
+
+## Accepted with narrowing: `JacobJandon/OnionClaw`
+
+Apache-2.0, v2.4.0 at commit `b58c45a5`, added 2026-12-03 for the Dark Web
+Specialist. A Tor-routed OSINT and ransomware-intelligence engine bundling the
+SICRY search engine (Apache-2.0) and the Robin pipeline (MIT).
+
+**Scope taken:** the engine modules and their test suite, 23 Python files plus
+`LICENSE` and `NOTICE`. `LICENSE` and `NOTICE` are copied verbatim per Apache-2.0
+§4; the NOTICE records the two further upstreams.
+
+**Scope refused:** the `web/` marketing site, the logo PNGs, the tutorial
+notebook, the CrewAI and LangChain examples, and upstream's `SKILL.md`. The
+agent contract is written here instead, because upstream's boundaries are wider
+than this workspace's.
+
+**Narrowed, not adopted wholesale.** Upstream is a general threat-intel tool that
+will analyse PII and breach exposure and will send scraped content to a cloud
+LLM. Three restrictions are enforced in code by `tools/onionclaw/oc.py` rather
+than by instruction:
+
+- `ask.py` modes `personal_identity` and `corporate` are refused, because they
+  collect breach data and credentials, which this workspace forbids.
+- The LLM is pinned to local Ollama and cloud provider keys are stripped from the
+  child environment, so case material does not leave the host.
+- Tor-dependent commands refuse to start without a SOCKS listener, so a dead
+  circuit cannot be misreported as an empty result.
+
+**Trademark.** "OnionClaw" and its logo are JacobJandon's marks. Apache-2.0 §6
+permits naming the origin; the integration does not brand itself with them.
+
+**What was verified:** upstream's suite passes 117/117 on the vendored copy; no
+telemetry, no `eval`/`exec` on remote data, no CAPTCHA-bypass logic. **What was
+found broken:** the leak-site collector 404s against the current
+`api.ransomware.live` endpoint, and the engine does not consult `robots.txt`.
+Full trail: `tools/onionclaw/PROVENANCE.md`.
