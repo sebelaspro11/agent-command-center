@@ -235,10 +235,11 @@ case id from that path and refuses anything else. It starts the dashboard if it
 is down, runs the Lead analyst, prints events as they land, and the Reporting
 Specialist writes `cases/<CASE>/reports/<case>-report.md`.
 
-Create a new case by copying a skeleton:
+Create a new case from the tracked template:
 
 ```bash
 mkdir -p cases/MY-CASE-2026/{collection,analysis,evidence,reports}
+cp templates/tasking-brief.md cases/MY-CASE-2026/collection/tasking-brief.md
 $EDITOR cases/MY-CASE-2026/collection/tasking-brief.md
 ```
 

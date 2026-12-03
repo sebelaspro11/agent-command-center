@@ -3,7 +3,8 @@
 Everything you need to start the app, task the agents, and find the results.
 All commands run from the workspace: `/data/home/osint-intelligence`.
 This runbook assumes the reference host is already built. To stand the same
-stack up on another server, start from `DEPLOY.md`.
+stack up on another server, start from `DEPLOY.md`. For what the application is
+and who owns what, read `DOCUMENTATION.md`.
 
 ---
 
@@ -106,19 +107,16 @@ Takes roughly 15–20 minutes. Watch the robots move in the browser meanwhile.
 
 ## 3. How to give an instruction (write a tasking brief)
 
-A case is driven by one Markdown file the Lead agent reads. Copy the working
-example and edit it:
-
-```bash
-cp cases/CASE-002/collection/tasking-brief.md \
-   cases/CASE-003/collection/tasking-brief.md
-```
-
-Create the directories first if the case is new:
+A case is driven by one Markdown file the Lead agent reads. Copy the blank
+template and fill it in:
 
 ```bash
 mkdir -p cases/CASE-003/{analysis,collection,evidence,reports}
+cp templates/tasking-brief.md cases/CASE-003/collection/tasking-brief.md
 ```
+
+`templates/tasking-brief.md` is tracked, so it travels with the repository. Case
+directories are gitignored, so a brief you write lives only on this host.
 
 A usable brief needs five parts:
 
