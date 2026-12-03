@@ -244,14 +244,17 @@ $EDITOR cases/MY-CASE-2026/collection/tasking-brief.md
 
 ## 10. What is not in this repository, by design
 
+- `cases/` and `tudm-drug-cases/` — the entire case tree, gitignored. These
+  name real people: subjects, roles, charges, contact material. They stay on the
+  host that ran the investigation and are never pushed. A clone of this
+  repository contains the tooling, not the work.
 - `~/.hermes/config.yaml` and `~/.hermes/auth.json` — model provider and keys.
 - `dashboard/backend/data/hermes-events.jsonl` — runtime feed, gitignored.
-- `cases/*/evidence/pages/` and `logs/` — captured evidence and run logs,
-  gitignored.
+- `logs/` — run logs, gitignored.
 - Any `.env` token file.
 
-Treat a clone as publishable. If you put case material in this repository, you
-are publishing case material.
+Treat a clone as publishable. Case material lives outside version control on
+purpose; if you move a case to another host, copy the directory by hand.
 
 ## 11. Path contract
 
