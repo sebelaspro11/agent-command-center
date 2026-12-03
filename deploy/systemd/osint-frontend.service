@@ -1,0 +1,24 @@
+[Unit]
+Description=OSINT Command Centre frontend (Vite, 3D floor) on :5173
+After=network.target osint-backend.service
+Wants=osint-backend.service
+
+[Service]
+Type=simple
+# Template — edit User and the paths. This runs the Vite dev server, which is
+# what the reference host serves: it holds the /api, /ws and /health proxy to
+# the backend. For immutable serving, `npm run build` and put `dist/` behind a
+# static server that proxies the same three paths (see DEPLOY.md).
+User=osint
+WorkingDirectory=/opt/osint-intelligence/dashboard/frontend
+EnvironmentFile=/etc/osint/osint.env
+ExecStart=/usr/bin/npm run dev -- --host 0.0.0.0 --port 5173
+Restart=on-failure
+RestartSec=3
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

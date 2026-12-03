@@ -1,0 +1,826 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: #050817;
+  color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.command-centre {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background: #050817;
+}
+
+.command-centre canvas {
+  display: block;
+}
+
+/* Subtle vignette so the 3D floor reads as a room */
+.command-centre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%);
+  z-index: 5;
+}
+
+/* ---------------- HEADER ---------------- */
+
+.dashboard-header {
+  position: absolute;
+  top: 32px;
+  left: 40px;
+  z-index: 10;
+  pointer-events: none;
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(10, 16, 30, 0.82), rgba(10, 16, 30, 0.35));
+  border: 1px solid rgba(101, 169, 255, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.eyebrow {
+  color: #8FA3CC;
+  font-size: 10px;
+  letter-spacing: 4px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.dashboard-header h1 {
+  font-size: 26px;
+  letter-spacing: 1.5px;
+  margin: 0;
+  font-weight: 800;
+  background: linear-gradient(90deg, #FFFFFF, #A9C6FF);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dashboard-header p {
+  font-size: 11px;
+  color: #7E8BAA;
+  margin: 7px 0 0;
+  letter-spacing: 0.6px;
+}
+
+.header-metrics {
+  display: flex;
+  gap: 22px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(101, 169, 255, 0.12);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.metric-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #DCE7FF;
+  line-height: 1;
+}
+
+.metric-label {
+  font-size: 8.5px;
+  letter-spacing: 2px;
+  color: #6C7A99;
+  font-weight: 600;
+}
+
+.metric.ok .metric-value {
+  color: #4ADE80;
+}
+
+.metric.down .metric-value {
+  color: #FBBF24;
+}
+
+/* ---------------- ROSTER ---------------- */
+
+.roster {
+  position: absolute;
+  top: 215px;
+  left: 24px;
+  z-index: 10;
+  width: 216px;
+  max-height: calc(100vh - 300px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(9, 14, 26, 0.9), rgba(9, 14, 26, 0.6));
+  border: 1px solid rgba(101, 169, 255, 0.14);
+  backdrop-filter: blur(10px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(101, 169, 255, 0.3) transparent;
+}
+
+.roster-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 9.5px;
+  letter-spacing: 2.4px;
+  color: #8FA3CC;
+  font-weight: 700;
+  padding: 0 4px 8px;
+}
+
+.roster-sub {
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  color: #5D6B87;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.roster-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.022);
+  border: 1px solid transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.roster-row:hover {
+  background: rgba(101, 169, 255, 0.10);
+  border-color: rgba(101, 169, 255, 0.28);
+  transform: translateX(2px);
+}
+
+.roster-row.selected {
+  background: rgba(101, 169, 255, 0.16);
+  border-color: rgba(101, 169, 255, 0.55);
+  box-shadow: 0 0 0 1px rgba(101, 169, 255, 0.18), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.roster-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.roster-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.roster-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #E4ECFA;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roster-role {
+  font-size: 9px;
+  color: #6C7A99;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What this agent is doing right now. Shown only while the agent is active. */
+.roster-activity {
+  font-size: 9px;
+  font-style: italic;
+  color: #8FB4E8;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-width: 100%;
+}
+
+.roster-status {
+  font-size: 8.5px;
+  letter-spacing: 0.9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #6C7A99;
+  flex-shrink: 0;
+}
+
+.roster-row.is-working .roster-status {
+  color: #4ADE80;
+  text-shadow: 0 0 10px rgba(74, 222, 128, 0.6);
+}
+
+.roster-row.is-thinking .roster-status {
+  color: #FBBF24;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+}
+
+.roster-row.is-working .roster-dot {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+/* ---------------- DETAIL CARD ---------------- */
+
+.detail-card {
+  position: absolute;
+  top: 215px;
+  right: 40px;
+  z-index: 10;
+  width: 320px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(9, 14, 26, 0.94), rgba(9, 14, 26, 0.66));
+  border: 1px solid color-mix(in srgb, var(--accent, #65A9FF) 45%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  animation: slide-in 0.22s ease-out;
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.detail-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 4px;
+  background: var(--accent, #65A9FF);
+  box-shadow: 0 0 12px var(--accent, #65A9FF);
+  flex-shrink: 0;
+}
+
+.detail-name {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #FFFFFF;
+}
+
+.detail-role {
+  font-size: 9.5px;
+  color: #7A88A6;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+/* What the discipline is for — role description, not a claim about the task. */
+.detail-blurb {
+  margin: 12px 0 0;
+  font-size: 10px;
+  line-height: 1.55;
+  color: #8492AE;
+}
+
+/* The live task, taken only from the activity string / tools the feed sent. */
+.detail-task {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.detail-task-label {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 1.8px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--accent, #65A9FF) 75%, #ffffff 10%);
+  margin-bottom: 5px;
+}
+
+.detail-task-text {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #DCE8FA;
+  font-weight: 600;
+}
+
+.detail-task-text.is-absent {
+  color: #7E8BA6;
+  font-weight: 500;
+  font-style: italic;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(101, 169, 255, 0.12);
+  border: 1px solid rgba(101, 169, 255, 0.28);
+  color: #BFD8FF;
+  letter-spacing: 0.2px;
+}
+
+.chip-step {
+  background: color-mix(in srgb, var(--accent, #65A9FF) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #65A9FF) 38%, transparent);
+  color: #E4ECFA;
+}
+
+.detail-close {
+  margin-left: auto;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #A8B4CC;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.detail-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+  margin: 14px 0 0;
+}
+
+.detail-grid dt {
+  font-size: 8.5px;
+  letter-spacing: 1.6px;
+  color: #66738F;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.detail-grid dd {
+  margin: 0;
+  font-size: 11px;
+  color: #D6E0F2;
+  font-weight: 600;
+}
+
+.detail-grid dd.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  color: #9FB6DC;
+  font-weight: 400;
+  word-break: break-all;
+}
+
+/* Activity line spans the full card so a sentence is not wrapped into a column. */
+.detail-grid .detail-activity-row {
+  grid-column: 1 / -1;
+}
+
+.detail-grid dd.detail-activity {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #BFD3F0;
+  font-weight: 500;
+}
+
+.detail-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 10px;
+  line-height: 1.55;
+  color: #8492AE;
+}
+
+/* ---------------- LEGEND + FOOTER ---------------- */
+
+.legend {
+  position: absolute;
+  bottom: 56px;
+  right: 40px;
+  z-index: 10;
+  display: flex;
+  gap: 16px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(9, 14, 26, 0.75);
+  border: 1px solid rgba(101, 169, 255, 0.14);
+  backdrop-filter: blur(8px);
+  font-size: 9.5px;
+  letter-spacing: 1px;
+  color: #93A1BD;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot.working { background: #22C55E; box-shadow: 0 0 8px #22C55E; }
+.dot.thinking { background: #F59E0B; box-shadow: 0 0 8px #F59E0B; }
+.dot.idle { background: #7C8AA5; }
+
+.bottom-label {
+  position: absolute;
+  bottom: 22px;
+  left: 40px;
+  color: #5C6982;
+  font-size: 9px;
+  letter-spacing: 2px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.bottom-label span {
+  color: #A68BFF;
+}
+
+@media (max-width: 1100px) {
+  .roster { width: 210px; }
+  .detail-card { width: 272px; }
+}
+
+/* ---------------- TASKING ---------------- */
+
+.tasking-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: linear-gradient(140deg, rgba(12, 18, 32, 0.94), rgba(12, 18, 32, 0.72));
+  border: 1px solid rgba(101, 169, 255, 0.28);
+  color: #C9D8F0;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.tasking-pill:hover {
+  border-color: rgba(101, 169, 255, 0.6);
+  color: #FFFFFF;
+}
+
+.tasking-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4A5670;
+  flex-shrink: 0;
+}
+
+.tasking-pip.is-live {
+  background: #22C55E;
+  box-shadow: 0 0 10px #22C55E;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.tasking-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 46px;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: min(680px, calc(100vw - 560px));
+  min-width: 380px;
+  padding: 13px 15px 14px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(9, 14, 26, 0.96), rgba(9, 14, 26, 0.82));
+  border: 1px solid rgba(101, 169, 255, 0.22);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+}
+
+.tasking-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tasking-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 2.2px;
+  color: #8FA3CC;
+}
+
+.tasking-sub {
+  font-size: 8.5px;
+  color: #5D6B87;
+  letter-spacing: 0.3px;
+}
+
+.tasking-sub code,
+.tasking-warn code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  color: #8FB4E8;
+}
+
+.tasking-close {
+  margin-left: auto;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #A8B4CC;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.tasking-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.tasking-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: stretch;
+}
+
+.tasking-row.is-token {
+  margin-top: 7px;
+}
+
+.tasking-input {
+  flex: 1;
+  resize: vertical;
+  min-height: 46px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(101, 169, 255, 0.18);
+  color: #E4ECFA;
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.tasking-input:focus,
+.tasking-token:focus {
+  outline: none;
+  border-color: rgba(101, 169, 255, 0.55);
+  background: rgba(101, 169, 255, 0.06);
+}
+
+.tasking-input:disabled {
+  opacity: 0.55;
+}
+
+.tasking-token {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: #A8B4CC;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+}
+
+.tasking-btn {
+  padding: 0 18px;
+  min-width: 74px;
+  border-radius: 9px;
+  border: 1px solid rgba(101, 169, 255, 0.45);
+  background: rgba(101, 169, 255, 0.16);
+  color: #DCE8FA;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.tasking-btn:hover:not(:disabled) {
+  background: rgba(101, 169, 255, 0.3);
+  border-color: rgba(101, 169, 255, 0.75);
+}
+
+.tasking-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tasking-btn.is-danger {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.14);
+  color: #FCA5A5;
+}
+
+.tasking-btn.is-danger:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.28);
+}
+
+.tasking-warn,
+.tasking-error,
+.tasking-notice {
+  margin: 9px 0 0;
+  font-size: 9.5px;
+  line-height: 1.5;
+  padding: 7px 9px;
+  border-radius: 7px;
+}
+
+.tasking-warn {
+  color: #FCD34D;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+}
+
+.tasking-error {
+  color: #FCA5A5;
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.22);
+}
+
+.tasking-notice {
+  color: #86EFAC;
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.tasking-status {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tasking-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #93A1BD;
+}
+
+.tasking-log {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0;
+  color: #5D6B87;
+}
+
+.tasking-echo {
+  margin: 7px 0 0;
+  font-size: 9.5px;
+  color: #7E8BA6;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.tasking-tail {
+  margin: 8px 0 0;
+  max-height: 116px;
+  overflow-y: auto;
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  line-height: 1.5;
+  color: #9FB0CC;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 1100px) {
+  .tasking-panel {
+    width: calc(100vw - 60px);
+    min-width: 0;
+    bottom: 40px;
+  }
+}
+
+.tasking-row.is-case {
+  align-items: center;
+  gap: 9px;
+}
+
+.tasking-case-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: #6C7A99;
+  flex-shrink: 0;
+}
+
+.tasking-case {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(101, 169, 255, 0.18);
+  color: #E4ECFA;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+
+.tasking-case:disabled {
+  opacity: 0.55;
+}
+
+.tasking-btn.is-send {
+  min-width: 92px;
+  padding: 0 13px;
+  border-color: rgba(66, 214, 197, 0.42);
+  background: rgba(66, 214, 197, 0.13);
+  color: #9FE9DE;
+}
+
+.tasking-btn.is-send:hover:not(:disabled) {
+  background: rgba(66, 214, 197, 0.26);
+  border-color: rgba(66, 214, 197, 0.75);
+}

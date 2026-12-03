@@ -24,7 +24,8 @@ you never write their registers for them.
    `Verification Specialist`, `Link Analysis Specialist`,
    `Reporting Specialist`.
    Give each child:
-   - the absolute path to its skill: `/data/home/osint-intelligence/skills/<name>/SKILL.md`
+   - the absolute path to its skill: `<workspace>/skills/<name>/SKILL.md`, where
+     `<workspace>` is the repository root the agent was started in
    - the tasking brief path
    - its output path under `cases/<CASE>/analysis/`
    - the requirement IDs it owns

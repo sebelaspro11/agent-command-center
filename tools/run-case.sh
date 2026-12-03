@@ -34,8 +34,8 @@ for arg in "$@"; do
 done
 
 WORKSPACE="${OSINT_WORKSPACE:-/data/home/osint-intelligence}"
-DASH="/data/home/osint-intelligence-dashboard"
-EVENTS="$DASH/backend/data/hermes-events.jsonl"
+DASH="${OSINT_DASHBOARD_DIR:-/data/home/osint-intelligence-dashboard}"
+EVENTS="${OSINT_DASHBOARD_EVENT_FILE:-$DASH/backend/data/hermes-events.jsonl}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="$WORKSPACE/logs/run-$STAMP.log"
 

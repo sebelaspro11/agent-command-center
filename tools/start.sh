@@ -7,9 +7,9 @@
 # Safe to re-run: anything already listening is left alone.
 set -uo pipefail
 
-WORKSPACE="/data/home/osint-intelligence"
-DASH="/data/home/osint-intelligence-dashboard"
-EVENTS="$DASH/backend/data/hermes-events.jsonl"
+WORKSPACE="${OSINT_WORKSPACE:-/data/home/osint-intelligence}"
+DASH="${OSINT_DASHBOARD_DIR:-/data/home/osint-intelligence-dashboard}"
+EVENTS="${OSINT_DASHBOARD_EVENT_FILE:-$DASH/backend/data/hermes-events.jsonl}"
 
 PUBLIC=0
 [[ "${1:-}" == "--public" ]] && PUBLIC=1

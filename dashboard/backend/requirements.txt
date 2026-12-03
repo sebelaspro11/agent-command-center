@@ -1,0 +1,8 @@
+# Dashboard backend — FastAPI service that reads the Hermes event stream and
+# serves /api/status, /ws and the tasking endpoints.
+#
+# Pinned to the versions that were running on the reference host
+# (Python 3.13.5). Python >= 3.11 is required by FastAPI 0.165.
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4

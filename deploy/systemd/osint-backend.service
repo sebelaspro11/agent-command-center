@@ -1,0 +1,23 @@
+[Unit]
+Description=OSINT Command Centre backend (FastAPI, event feed -> /api/status)
+After=network.target
+
+[Service]
+Type=simple
+# Template — edit User and the paths to match the host. After deployment the
+# dashboard source lives inside the repo at <repo>/dashboard.
+User=osint
+WorkingDirectory=/opt/osint-intelligence/dashboard/backend
+EnvironmentFile=/etc/osint/osint.env
+ExecStart=/opt/osint-intelligence/dashboard/backend/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+
+# The backend spawns `hermes` for browser tasking, so it must be on PATH.
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/home/osint/.local/bin
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -2,6 +2,8 @@
 
 Everything you need to start the app, task the agents, and find the results.
 All commands run from the workspace: `/data/home/osint-intelligence`.
+This runbook assumes the reference host is already built. To stand the same
+stack up on another server, start from `DEPLOY.md`.
 
 ---
 

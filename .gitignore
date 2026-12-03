@@ -3,6 +3,11 @@
 **/venv/
 **/__pycache__/
 *.pyc
+
+# Dashboard build output and runtime feed
+node_modules/
+dashboard/frontend/dist/
+dashboard/backend/data/*.jsonl
 .codewhale/
 .agents/
 .claude/
