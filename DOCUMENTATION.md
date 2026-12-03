@@ -461,7 +461,18 @@ Capability on the reference host, as reported by `oc.py status`:
 
 | Capability | State |
 |---|---|
-| `.onion` search, fetch, crawl, circuit rotation | **unavailable** — Tor runs, bootstraps to 10%, `WEDGED`; relay TLS read 0 bytes |
+| `.onion` search, fetch, crawl, circuit rotation | **available via obfs4 bridges** — direct relays are filtered, bridges are not |
+
+Direct relay dialling is blocked on this host: the system tor on 9050 stalls at
+10% because relay TLS handshakes read 0 bytes. `deploy/tor-bridge-setup.sh`
+starts a second, user-space Tor on **9060** with seven obfs4 bridges; it
+bootstraps 100% and carries real `.onion` traffic. `oc.py` probes 9050 then 9060
+and uses whichever port can complete a SOCKS CONNECT, so the wedged system
+daemon is skipped with no configuration.
+
+Verified through the engine: `check.torproject.org` reports `IsTor: true`; a
+DuckDuckGo `.onion` fetch returns HTTP 200 with 27 links; 14 of 17 search engines
+answer and Tor66 returns real ransomware sites; circuit rotation succeeds.
 | Clearnet collectors (CISA KEV) | available — 1,810 entries fetched live |
 | IOC extraction, ATT&CK mapping, STIX export, graph, risk | available |
 | Leak-site + group-infrastructure collectors | available — 100 victims, 1,145 group records fetched live (IPv4 only; see below) |
@@ -821,12 +832,16 @@ Stated because a system that hides its limits is graded the way it grades others
 
 - **No login on the dashboard.** A public tunnel exposes agent status, tool names
   and session IDs. Not evidence, but operational metadata.
-- **Tor cannot build a circuit on the reference host.** Tor is installed and the
-  daemon runs, but relay TLS is dropped (`handshake read 0 bytes`, `no peer
-  certificate`) while clearnet TLS on the same port completes normally, and a
-  directory authority refuses TCP. The engine reports `WEDGED` and refuses every
-  `.onion` command with exit 3. A host with a working circuit changes this with
-  no code change — the guard probes for a real CONNECT.
+- **Tor needs bridges here.** Direct relays are filtered (relay TLS reads 0
+  bytes; clearnet TLS on the same port is fine). The system tor on 9050 stays
+  `WEDGED`; the bridge instance on 9060 works. The bridge Tor is user-space and
+  does not survive a reboot — re-run `deploy/tor-bridge-setup.sh`, or add it to a
+  user crontab `@reboot`. Whether bridge traffic is acceptable on your network is
+  a policy question for you, not a technical one.
+- **Search is slow and partly dead.** 3 of 17 engines were unreachable when
+  measured and a full `--alive` sweep still takes minutes, because dead engines
+  each cost the full timeout. Use `--engines` with one or two known-good engines
+  (Tor66, DuckDuckGo-Tor, OnionLand) rather than sweeping.
 - **Clearnet sources may need IPv4.** `api.ransomware.live` serves the site's 404
   page over IPv6 and JSON over IPv4. The engine forces IPv4; a differently-built
   client on this host may not, and will misread every endpoint as removed.

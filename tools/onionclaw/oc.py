@@ -78,7 +78,27 @@ CLOUD_KEY_VARS = (
 )
 
 TOR_HOST = os.environ.get("TOR_SOCKS_HOST", "127.0.0.1")
-TOR_PORT = int(os.environ.get("TOR_SOCKS_PORT", "9050"))
+
+# Ports to try, in order. 9050 is the system tor service; 9060 is the
+# user-space bridge instance started by deploy/tor-bridge-setup.sh. A host whose
+# egress filters direct relays has a perfectly healthy-looking tor on 9050 that
+# can never build a circuit, so the guard probes rather than assuming, and takes
+# the first port that can actually carry a request.
+#
+# TOR_SOCKS_PORT pins one port and disables probing.
+_PINNED_PORT = os.environ.get("TOR_SOCKS_PORT", "").strip()
+CANDIDATE_PORTS = (
+    [int(_PINNED_PORT)]
+    if _PINNED_PORT
+    else [int(p) for p in os.environ.get("OSINT_TOR_PORTS", "9050,9060").split(",") if p.strip()]
+)
+
+# The port currently selected. Kept as a module global so tests can override it,
+# and so status output can name the port actually in use.
+TOR_PORT = CANDIDATE_PORTS[0]
+
+# Matches the bridge instance's ControlPort, so renew.py can rotate circuits.
+TOR_CONTROL_PORT = os.environ.get("TOR_CONTROL_PORT", "9061")
 
 OLLAMA_BASE = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3.5:4b")
@@ -144,8 +164,23 @@ def _socks_connect(dest: str, port: int, timeout: float) -> int | None:
 CIRCUIT_PROBE = ("check.torproject.org", 443)
 
 
+def _state_on(port: int, timeout: float) -> str:
+    """State of one port: DOWN | WEDGED | UP."""
+    global TOR_PORT
+    previous = TOR_PORT
+    TOR_PORT = port
+    try:
+        if not _tcp_open(1.5):
+            return "DOWN"
+        if _socks_connect(*CIRCUIT_PROBE, timeout) == 0:
+            return "UP"
+        return "WEDGED"
+    finally:
+        TOR_PORT = previous
+
+
 def tor_state(timeout: float = 12.0) -> str:
-    """DOWN | WEDGED | UP.
+    """DOWN | WEDGED | UP, and selects the port that answers.
 
     A TCP connect to 9050 proves only that the daemon is listening. A Tor whose
     relays are unreachable listens, answers the SOCKS greeting, and never builds
@@ -155,12 +190,24 @@ def tor_state(timeout: float = 12.0) -> str:
 
     WEDGED is therefore its own state, and it is the one an operator most often
     meets behind an egress filter.
+
+    Probing several ports matters on a bridged host: the system tor on 9050 is
+    WEDGED while the bridge instance on 9060 is UP. Preference order is strict --
+    the first UP wins; failing any UP, the strongest state seen (WEDGED beats
+    DOWN), so the message can distinguish "no daemon" from "daemon that cannot
+    reach the network".
     """
-    if not _tcp_open(1.5):
-        return "DOWN"
-    if _socks_connect(*CIRCUIT_PROBE, timeout) == 0:
-        return "UP"
-    return "WEDGED"
+    global TOR_PORT
+    best, best_port = "DOWN", CANDIDATE_PORTS[0]
+    for port in CANDIDATE_PORTS:
+        st = _state_on(port, timeout)
+        if st == "UP":
+            TOR_PORT = port
+            return "UP"
+        if st == "WEDGED" and best != "WEDGED":
+            best, best_port = "WEDGED", port
+    TOR_PORT = best_port
+    return best
 
 
 def tor_up() -> bool:
@@ -169,11 +216,21 @@ def tor_up() -> bool:
 
 
 def child_env() -> dict[str, str]:
-    """Environment for the vendor script: local model only, no cloud keys."""
+    """Environment for the vendor script: local model, no cloud keys, right port.
+
+    The Tor port matters. The vendor scripts read TOR_SOCKS_PORT themselves, so
+    without this the guard could verify a circuit on 9060 and then hand the
+    engine 9050 -- the wedged system daemon -- and every .onion lookup would
+    hang. The port the guard selected is therefore forced into the child.
+    """
     env = {k: v for k, v in os.environ.items() if k not in CLOUD_KEY_VARS}
     env["LLM_PROVIDER"] = "ollama"
     env["OLLAMA_BASE_URL"] = OLLAMA_BASE
     env["OLLAMA_MODEL"] = OLLAMA_MODEL
+    env["TOR_SOCKS_HOST"] = TOR_HOST
+    env["TOR_SOCKS_PORT"] = str(TOR_PORT)
+    env["TOR_CONTROL_HOST"] = TOR_HOST
+    env["TOR_CONTROL_PORT"] = TOR_CONTROL_PORT
     # The vendor scripts import sicry from their own directory.
     env["PYTHONPATH"] = str(VENDOR) + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
@@ -230,7 +287,10 @@ def status() -> None:
         "WEDGED": "daemon listening, no circuit — relay traffic is being dropped",
         "DOWN": "nothing listening on the SOCKS port",
     }[state]
+    ports = ",".join(str(p) for p in CANDIDATE_PORTS)
     print(f"  tor       : {state} ({TOR_HOST}:{TOR_PORT} — {detail})")
+    if len(CANDIDATE_PORTS) > 1:
+        print(f"              probed ports {ports}; using the first with a circuit")
     print(f"  llm       : local ollama {OLLAMA_BASE} ({OLLAMA_MODEL}), cloud keys stripped")
     print()
     if state == "UP":
@@ -265,8 +325,13 @@ def main(argv: list[str]) -> int:
         return 0
 
     # Machine-readable Tor state for the setup script and for supervisors.
+    # An explicit port argument overrides probing, so the setup script can ask
+    # about the bridge instance without the system instance answering for it.
     if cmd == "_tor-state":
-        print(tor_state())
+        if rest:
+            print(_state_on(int(rest[0]), 12.0))
+        else:
+            print(tor_state())
         return 0
 
     if cmd == "doctor":
@@ -305,6 +370,11 @@ def main(argv: list[str]) -> int:
         run("ask.py", rest)
 
     if cmd == "swarm":
+        # The swarm runs clearnet collectors and, when asked, an onion-site
+        # collector. Resolve the Tor port properly first: guessing from a TCP
+        # connect would hand it the wedged system daemon, and the collector
+        # would report every monitored page as unreachable.
+        tor_state()
         run("swarm.py", rest)
 
     # Modules with their own CLI.

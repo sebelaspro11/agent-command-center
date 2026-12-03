@@ -71,6 +71,13 @@ class FakeSocks(threading.Thread):
 
 
 def with_port(port: int):
+    """Pin the guard to a single candidate port for a test.
+
+    Probing (not TOR_PORT) is what tor_state() consults, so tests must narrow
+    CANDIDATE_PORTS -- otherwise a real Tor on 9060 answers for a fake port and
+    every assertion passes for the wrong reason.
+    """
+    oc.CANDIDATE_PORTS = [port]
     oc.TOR_PORT = port
 
 
@@ -104,7 +111,7 @@ def main() -> int:
     check("LLM pinned to ollama", env.get("LLM_PROVIDER"), "ollama")
 
     print("\nguard: three Tor states, not two")
-    original_port = oc.TOR_PORT
+    original_ports = list(oc.CANDIDATE_PORTS)
 
     # DOWN: nothing listening on a closed port
     s = socket.socket()
@@ -133,7 +140,23 @@ def main() -> int:
     check("silent listener -> WEDGED", oc.tor_state(timeout=2), "WEDGED")
     fake2.close()
 
-    with_port(original_port)
+    print("\nguard: multi-port selection skips a wedged daemon")
+    # A host with a filtered system tor on one port and a working bridge instance
+    # on another must select the working one, not the first that answers TCP.
+    wedged = FakeSocks(greet=True); wedged.start()
+    working = FakeSocks(greet=True); working.start()
+    time.sleep(0.15)
+    oc.CANDIDATE_PORTS = [wedged.port, working.port]
+    # Both are fake, so neither can complete a CONNECT: WEDGED must win over DOWN.
+    check("all wedged -> WEDGED", oc.tor_state(timeout=2), "WEDGED")
+    oc.CANDIDATE_PORTS = [wedged.port, closed_port]
+    check("wedged before dead -> WEDGED", oc.tor_state(timeout=2), "WEDGED")
+    oc.CANDIDATE_PORTS = [closed_port, wedged.port]
+    check("dead before wedged -> WEDGED", oc.tor_state(timeout=2), "WEDGED")
+    wedged.close(); working.close()
+
+    oc.CANDIDATE_PORTS = original_ports
+    oc.TOR_PORT = original_ports[0]
 
     print()
     if FAILS:

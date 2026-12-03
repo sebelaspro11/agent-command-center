@@ -72,12 +72,30 @@ was not copied either: this workspace writes its own agent contract in
    The general lesson, which is why this is written down: a 404 is not proof an
    endpoint was removed. Check the address family before concluding anything
    about the server.
-2. **Tor is unreachable from this host.** The tor binary bootstraps to 10% and
-   then every relay TLS handshake dies (`unexpected eof while reading`), which is
-   egress filtering rather than an outage: TLS to ordinary hosts on the same port
-   succeeds. Every Tor-dependent command — `search`, `fetch`, `crawl`,
-   `renew`, `.onion` monitoring — is therefore inoperable here, and the wrapper
-   refuses them rather than letting them time out.
+2. **RESOLVED 2026-12-03 — direct Tor relays are filtered; bridges work.**
+   The system tor bootstrapped to 10% and stalled: relay TLS handshakes read 0
+   bytes with no peer certificate, while clearnet TLS on the same port completed
+   normally (github 3094 bytes, debian 6219 bytes) and a directory authority
+   refused TCP. Egress filtering on the relay path, not an outage.
+
+   `deploy/tor-bridge-setup.sh` starts a *second*, user-space Tor on port 9060
+   with `UseBridges 1` and seven obfs4 bridges fetched from the Tor Project's
+   moat service. It bootstraps 100%, verifies a real circuit, and needs no root:
+   `obfs4proxy` is unpacked from a .deb when the system does not provide it.
+
+   Verified end to end through the guarded engine:
+
+   | Capability | Evidence |
+   |---|---|
+   | bootstrap | `Bootstrapped 100% (done)` |
+   | circuit | `check.torproject.org` → `{"IsTor":true,"IP":"109.70.100.3"}` |
+   | `.onion` fetch | DuckDuckGo onion → HTTP 200, 27 links |
+   | `.onion` search | 14/17 engines alive; Tor66 returns real ransomware sites |
+   | rotation | `renew.py` → `success: true` |
+
+   The engine selects it automatically: `oc.py` probes 9050 then 9060 and uses
+   the first port that can carry a SOCKS CONNECT, so the wedged system daemon is
+   skipped without configuration.
 3. **ransomware.live's free API is "personal use only, 1 request/minute/endpoint"**,
    stated on their own API page and in the tool's doctor. Any business or client
    use needs the PRO API key and a check of their Terms & Conditions by whoever

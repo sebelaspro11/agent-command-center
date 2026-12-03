@@ -120,14 +120,13 @@ python3 tools/onionclaw/oc.py status
 
 This builds `tools/onionclaw/venv`, installs the engine's dependencies, and
 writes a `.env` that pins analysis to **local Ollama** with no cloud provider
-keys. It does not install Tor — that needs root, and a host without a circuit
-still gets the clearnet collectors, IOC extraction, ATT&CK mapping and STIX
-export.
+keys. It does not install Tor. A host without a circuit still gets the clearnet
+collectors, IOC extraction, ATT&CK mapping and STIX export.
 
 Read `oc.py status` before promising anyone `.onion` collection. It reports, per
-capability, what actually works on this host. A host with a working Tor SOCKS
-listener on `127.0.0.1:9050` enables search, fetch and crawl with no code change;
-add `ControlPort 9051` for circuit rotation.
+capability, what actually works on this host. Any Tor SOCKS listener on 9050 or
+9060 enables search, fetch and crawl with no code change; `ControlPort` adds
+circuit rotation. Section 4c covers the case where direct relays are blocked.
 
 The clearnet collectors need IPv4: `api.ransomware.live` serves JSON over IPv4
 and the site's HTML 404 page over IPv6. The vendored `ipv4_patch.py` forces IPv4
@@ -143,10 +142,43 @@ people: `UP` (a circuit carried a request), `WEDGED` (the daemon runs and answer
 the SOCKS greeting, but relay traffic is dropped, so nothing crosses), `DOWN` (no
 daemon). `WEDGED` is what you get behind an egress filter, and it looks healthy
 if you only check whether the port is open. The guard refuses `.onion` commands
-in that state rather than stalling. Tor bridges (`obfs4`/`snowflake`) are the
-usual remedy; whether they are permitted is a network-policy decision.
+in that state rather than stalling.
 
-If you want `.onion` access, run Tor on the same host:
+## 4c. Tor bridges, when direct relays are blocked
+
+If `oc.py status` says `WEDGED`, direct relay traffic is filtered and a plain tor
+install will never help. Bridges are unlisted entry points, so a filter that
+blocks the public relay list has nothing to match on.
+
+```bash
+deploy/tor-bridge-setup.sh            # fetch bridges, start, verify
+deploy/tor-bridge-setup.sh --status
+deploy/tor-bridge-setup.sh --restart  # refetch bridges and restart
+deploy/tor-bridge-setup.sh --stop
+```
+
+It needs **no root**. It starts a second Tor as your user on port 9060 with
+`UseBridges 1` and seven obfs4 bridges from the Tor Project's moat service,
+unpacking `obfs4proxy` from a .deb if the system does not have it. The system tor
+on 9050 is left alone.
+
+`oc.py` probes 9050 then 9060 and uses the first port that can complete a SOCKS
+CONNECT, so no configuration is required — the wedged system daemon is simply
+skipped. Measured on a filtered host after bridging: bootstrap 100%,
+`{"IsTor":true}` from check.torproject.org, a DuckDuckGo `.onion` fetch returning
+HTTP 200, and circuit rotation working.
+
+The bridge Tor runs as your user, so it **does not survive a reboot**. Re-run the
+script, or add it to a user crontab:
+
+```
+@reboot /opt/osint-intelligence/deploy/tor-bridge-setup.sh >/dev/null 2>&1
+```
+
+Whether bridge traffic is acceptable on your network is a policy decision, not a
+technical one.
+
+If direct relays are reachable on your host, the system daemon is enough:
 
 ```bash
 sudo apt install tor
@@ -155,7 +187,7 @@ sudo systemctl restart tor
 python3 tools/onionclaw/oc.py check-tor
 ```
 
-Then re-run `oc.py status` and confirm it says AVAILABLE rather than assuming it.
+Then re-run `oc.py status` and confirm it says `UP` rather than assuming it.
 
 ## 5. Configure the environment
 

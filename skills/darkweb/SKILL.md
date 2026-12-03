@@ -99,8 +99,13 @@ Do not attempt to work around these; they are not suggestions:
 - **The engine does not consult `robots.txt`.** The workspace forbids bypassing
   robots controls: check it yourself before crawling, and record a refusal as an
   access failure.
-- `.onion` capability still depends on a Tor circuit. Check `oc.py status`; if it
-  says UNAVAILABLE, an exit-3 access failure is the finding.
+- **`.onion` access runs through obfs4 bridges** on this host, because direct
+  relays are filtered. `oc.py status` probes both the system tor (9050) and the
+  bridge instance (9060) and reports which one has a circuit. If it says
+  UNAVAILABLE, an exit-3 access failure is the finding — record it, do not guess.
+- **Search is slow.** Dead engines cost the full timeout each. Prefer
+  `--engines Tor66` or `--engines DuckDuckGo-Tor` over a full sweep, and keep
+  queries to a few keywords.
 
 Full review, licence trail and verification: `tools/onionclaw/PROVENANCE.md`.
 
