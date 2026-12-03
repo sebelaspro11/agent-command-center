@@ -80,6 +80,41 @@ def cell_text(cell, text: str, *, bold=False, size=9, color=None, align=None):
         run.font.color.rgb = color
 
 
+def add_hyperlink(paragraph, url: str, text: str, *, size=8, color="1F6F8B"):
+    """A real Word hyperlink (python-docx has no native API for this)."""
+    part = paragraph.part
+    r_id = part.relate_to(
+        url,
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        is_external=True,
+    )
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), r_id)
+    run = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    c = OxmlElement("w:color")
+    c.set(qn("w:val"), color)
+    rPr.append(c)
+    u = OxmlElement("w:u")
+    u.set(qn("w:val"), "single")
+    rPr.append(u)
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), str(int(size * 2)))
+    rPr.append(sz)
+    rf = OxmlElement("w:rFonts")
+    rf.set(qn("w:ascii"), "Consolas")
+    rf.set(qn("w:hAnsi"), "Consolas")
+    rPr.append(rf)
+    run.append(rPr)
+    t_el = OxmlElement("w:t")
+    t_el.text = text
+    t_el.set(qn("xml:space"), "preserve")
+    run.append(t_el)
+    link.append(run)
+    paragraph._p.append(link)
+    return link
+
+
 def add_table(doc, headers, rows, widths=None, font=9):
     t = doc.add_table(rows=1, cols=len(headers))
     t.style = "Table Grid"
@@ -91,7 +126,18 @@ def add_table(doc, headers, rows, widths=None, font=9):
     for r_i, row in enumerate(rows):
         cells = t.add_row().cells
         for c_i, val in enumerate(row):
-            cell_text(cells[c_i], str(val), size=font)
+            val = str(val)
+            if val.startswith("http"):
+                # Render a URL as a clickable link, wrapped so long addresses
+                # still fit the column.
+                cell = cells[c_i]
+                cell.text = ""
+                para = cell.paragraphs[0]
+                para.paragraph_format.space_before = Pt(2)
+                para.paragraph_format.space_after = Pt(2)
+                add_hyperlink(para, val, val, size=font - 0.5)
+            else:
+                cell_text(cells[c_i], val, size=font)
             if r_i % 2 == 1:
                 shade(cells[c_i], BANDFILL)
     if widths:
@@ -352,10 +398,21 @@ def build() -> None:
     h1(doc, "Contents and running order")
 
     body(doc,
-         "The brief is written to be spoken, not read aloud verbatim. The prose "
-         "runs to roughly nine minutes at a normal speaking pace; the tables are "
-         "for the audience to scan while the speaker names one point from each. "
-         "Timings below total 15 minutes and leave room for questions.")
+         "The brief is written to be spoken, not read aloud verbatim. Two parts "
+         "are timed differently and should be called out to the audience:")
+
+    bullet(doc, "sections 1–3 and 5–9, about nine minutes at a normal pace. "
+                "This is the spoken brief.",
+           bold_lead="Spoken — ")
+    bullet(doc, "section 4.3, about six minutes of reading if taken aloud. "
+                "It is reference material to leave with the audience: name one "
+                "agent, show the source column, and move on.",
+           bold_lead="Reference — ")
+
+    body(doc,
+         "Reading every section aloud would take the full fifteen minutes with no "
+         "time for questions. The running order below is built for the nine-minute "
+         "spoken version, keeping section 4 to the role table on this page.")
 
     add_table(
         doc,
@@ -366,6 +423,8 @@ def build() -> None:
             ["2", "How it is built", "Four components and one shared event feed", "2"],
             ["3", "Features", "Live command room, browser tasking, report delivery", "2"],
             ["4", "The agents", "Seven roles, six delegated; each owns one artefact", "3"],
+            ["4.3", "Skills and sources (reference)", "Where each procedure came "
+             "from, with URLs — hand out, do not read", "*"],
             ["5", "How an investigation runs", "Five phases, gated in dependency order", "2"],
             ["6", "Self-learning", "Bounded, evidence-gated, reversible", "2"],
             ["7", "Delivery to Telegram", "Opt-in, documented, one command", "1"],
@@ -603,6 +662,235 @@ def build() -> None:
         ],
         widths=[3.4, 4.0, 9.0],
     )
+
+    # ------------------------------------------------------ 4.3
+    h1(doc, "4.3 Each agent: skills, capability and source", page_break=True)
+
+    callout(doc, "Reference section — not for reading aloud.",
+            "This part answers “where did each procedure come from”. It is meant "
+            "to be handed over, or used if someone questions a source. Speaking "
+            "it would take about six minutes on its own.")
+
+    body(doc,
+         "Every discipline is defined by a skill file the agent reads before it "
+         "starts work, plus reference material vendored from public sources. The "
+         "sources are listed with the URL each was taken from and the licence it "
+         "carries, so a reader can check the provenance of any procedure the "
+         "system follows. All thirteen links were tested and returned a valid "
+         "response on 3 December 2026.")
+
+    body(doc,
+         "Two points of honesty about the table. First, the Lead's reference is "
+         "a skill already installed with the agent runtime, not a public "
+         "repository, so it has no URL. Second, one source — the Hugging Face "
+         "journalism space — publishes no licence; it was used only as a pointer "
+         "file, with its face-search tooling explicitly excluded.",
+         italic=True, color=GREY, size=9.5)
+
+    skills = [
+        {
+            "name": "Lead analyst",
+            "station": "Command",
+            "summary":
+                "Runs the case. Reads the tasking brief, confirms the requirement "
+                "set before any collection is spent, delegates six specialists in "
+                "three batches, and reviews every artefact returned. It is "
+                "explicitly forbidden from writing the report, because doing so "
+                "would remove the reviewer.",
+            "caps": [
+                "Turns a written brief into numbered requirements with one owner each",
+                "Sequences work by dependency: collection, then grading, then linking, then reporting",
+                "Opens and checks each returned artefact rather than trusting the child's summary",
+                "Produces the delegation record: who ran, what they delivered, what the review found",
+            ],
+            "skill": "skills/lead-analyst/SKILL.md",
+            "sources": [
+                ["osint-investigation.md",
+                 "No public URL — shipped with the agent runtime",
+                 "MIT (bundled)"],
+            ],
+        },
+        {
+            "name": "Web OSINT",
+            "station": "Collection",
+            "summary":
+                "Documentary collection from the open web: company pages, "
+                "registries, filings, press. Every claim becomes one record with a "
+                "verbatim excerpt, a URL that was actually opened, and a query log "
+                "so a gap can be audited after the fact.",
+            "caps": [
+                "Geolocating an image or video from visible clues, to a standard a second analyst can check",
+                "Dating material by shadow geometry and cross-referenced timestamps",
+                "Capturing a page to disk with a hash, so the record survives link rot",
+                "Stating which queries were tried when nothing was found",
+            ],
+            "skill": "skills/web-osint/SKILL.md",
+            "sources": [
+                ["geolocate.md",
+                 "https://github.com/Ghongha007/osint-skills/blob/main/skills/geolocate/SKILL.md", "MIT"],
+                ["chronolocate.md",
+                 "https://github.com/Ghongha007/osint-skills/blob/main/skills/chronolocate/SKILL.md", "MIT"],
+                ["archive-evidence.md",
+                 "https://github.com/Ghongha007/osint-skills/blob/main/skills/archive-evidence/SKILL.md", "MIT"],
+                ["osint-toolkit.md",
+                 "https://huggingface.co/spaces/fdaudens/ai-journalism-skills",
+                 "not stated — pointer use only; face-search excluded"],
+            ],
+        },
+        {
+            "name": "SOCMINT",
+            "station": "SOCMINT",
+            "summary":
+                "Analysis of public social platforms: accounts, narratives and "
+                "timelines. It separates posting time from event time, preserves "
+                "what was seen before it can be deleted, and refuses to treat a "
+                "shared handle as a shared identity.",
+            "caps": [
+                "Building a narrative table with citations, and stating sentiment caveats rather than a single score",
+                "Ranking evidence for a trend and showing what was excluded",
+                "Recording a public post's state and timestamp before quoting it",
+                "Writing an explicit “what this cannot support” section",
+            ],
+            "skill": "skills/socmint/SKILL.md",
+            "sources": [
+                ["social-listening-brief.md",
+                 "https://github.com/ScrapeCreators/social-media-research-skills/blob/main/skills/social-listening-brief/SKILL.md",
+                 "MIT — shape only; paid API stripped"],
+                ["trend-discovery.md",
+                 "https://github.com/ScrapeCreators/social-media-research-skills/blob/main/skills/trend-discovery/SKILL.md",
+                 "MIT — shape only; paid API stripped"],
+            ],
+        },
+        {
+            "name": "Dark web",
+            "station": "Dark web",
+            "summary":
+                "Monitors publicly accessible criminal-ecosystem material and "
+                "records claims about it. Nothing a criminal asserts is treated as "
+                "fact. Access is judged by whether a Tor user could reach the site "
+                "without belonging to the enterprise, not by whether a password is "
+                "needed.",
+            "caps": [
+                "Searching and fetching hidden services over Tor, and recording that the source was observed directly",
+                "Placing each claim on a four-rung evidence ladder from interested assertion to independent confirmation",
+                "Tracking the lifecycle of an extortion claim: posted, countdown, proof, data, removed, retracted",
+                "Pulling structured threat feeds and mapping infrastructure to known exploitation",
+            ],
+            "skill": "skills/darkweb/SKILL.md",
+            "sources": [
+                ["No skill vendored",
+                 "No public URL — the six supplied sources offered nothing "
+                 "credible for this discipline, so the local procedure is used",
+                 "—"],
+                ["OnionClaw v2.4.0 (engine)",
+                 "https://github.com/JacobJandon/OnionClaw",
+                 "Apache-2.0"],
+            ],
+        },
+        {
+            "name": "Verification",
+            "station": "Verification",
+            "summary":
+                "The only role permitted to change a finding's standing. It opens "
+                "every cited source itself, grades the publisher and the claim "
+                "separately, searches deliberately for evidence the claim is "
+                "wrong, and caps any single-source finding at low confidence.",
+            "caps": [
+                "Grading source reliability and information credibility as two independent axes",
+                "Detecting duplicate sourcing — twenty re-reports of one publisher count as one source",
+                "Verifying an image or video where the artefact itself is the claim",
+                "Extracting individual claims from prose so each can be graded on its own",
+            ],
+            "skill": "skills/verification/SKILL.md",
+            "sources": [
+                ["attribute-claims.md",
+                 "https://github.com/Ghongha007/osint-skills/blob/main/skills/attribute-claims/SKILL.md", "MIT"],
+                ["verify-image.md",
+                 "https://github.com/Ghongha007/osint-skills/blob/main/skills/verify-image/SKILL.md", "MIT"],
+                ["fact-checker.md",
+                 "https://huggingface.co/spaces/fdaudens/ai-journalism-skills",
+                 "not stated — extraction only; verdict rejected"],
+            ],
+        },
+        {
+            "name": "Link analysis",
+            "station": "Knowledge graph",
+            "summary":
+                "Builds the entity graph from graded findings only, so an "
+                "unverified claim can never become a relationship. It separates a "
+                "relationship a source states from one inferred from an attribute, "
+                "and refuses to treat co-occurrence as a connection.",
+            "caps": [
+                "A closed, directional vocabulary of sixteen relationship types, so no term is invented",
+                "Three-tier separation: direct, derived, and mere co-occurrence held outside the graph",
+                "Reading a network responsibly — checking what an export omits before drawing it",
+                "Keeping a holding list of matches it declined to admit, and why",
+            ],
+            "skill": "skills/link-analysis/SKILL.md",
+            "sources": [
+                ["map-a-network.md",
+                 "https://github.com/Ghongha007/osint-skills/blob/main/skills/map-a-network/SKILL.md", "MIT"],
+            ],
+        },
+        {
+            "name": "Reporting",
+            "station": "Reporting",
+            "summary":
+                "Consolidates graded registers into one report. It carries "
+                "confidence forward unchanged, preserves contradictions instead of "
+                "resolving them, names its gaps, and ends with an explicit "
+                "human-review line. It does not re-grade or collect.",
+            "caps": [
+                "Condensing without inflating: the decision-relevant finding first, numbers traceable to the register",
+                "Chart discipline — one question per chart, and a misleading chart refused",
+                "A methodology section that admits limits rather than hiding them",
+                "Requirement-by-requirement coverage, marking what could not be answered",
+            ],
+            "skill": "skills/reporting/SKILL.md",
+            "sources": [
+                ["executive-summary-generator.md",
+                 "https://github.com/nimrodfisher/data-analytics-skills/blob/main/04-data-storytelling-visualization/executive-summary-generator/SKILL.md",
+                 "MIT"],
+                ["visualization-builder.md",
+                 "https://github.com/nimrodfisher/data-analytics-skills/blob/main/04-data-storytelling-visualization/visualization-builder/SKILL.md",
+                 "MIT"],
+                ["methodology-explainer.md",
+                 "https://github.com/nimrodfisher/data-analytics-skills/blob/main/05-stakeholder-communication/methodology-explainer/SKILL.md",
+                 "MIT"],
+            ],
+        },
+    ]
+
+    for a in skills:
+        h2(doc, f"{a['name']}  ·  {a['station']} station")
+        body(doc, a["summary"], space_after=4)
+        body(doc, f"Skill file: {a['skill']}", size=9, color=ACCENT, space_after=4)
+
+        p_cap = doc.add_paragraph()
+        p_cap.paragraph_format.space_after = Pt(2)
+        r = p_cap.add_run("Capabilities")
+        r.bold = True
+        r.font.size = Pt(9.5)
+        r.font.color.rgb = NAVY
+        for c in a["caps"]:
+            bullet(doc, c)
+
+        p_src = doc.add_paragraph()
+        p_src.paragraph_format.space_before = Pt(4)
+        p_src.paragraph_format.space_after = Pt(2)
+        r = p_src.add_run("Vendored sources")
+        r.bold = True
+        r.font.size = Pt(9.5)
+        r.font.color.rgb = NAVY
+
+        add_table(
+            doc,
+            ["Reference in this repo", "Source", "Licence"],
+            a["sources"],
+            widths=[3.3, 9.3, 3.8],
+            font=8.0,
+        )
+        doc.add_paragraph().paragraph_format.space_after = Pt(0)
 
     # ================================================== 5
     h1(doc, "5. How an investigation runs")
