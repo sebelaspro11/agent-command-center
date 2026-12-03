@@ -26,6 +26,11 @@ from typing import Callable, Iterable, Optional
 
 import requests
 
+# Local patch (not upstream): clearnet sources such as api.ransomware.live serve
+# the site's HTML over IPv6 and the real JSON over IPv4. See ipv4_patch.py.
+import ipv4_patch
+ipv4_patch.apply()
+
 import safety
 from entities import extract_entities, onion_host, valid_btc
 from store import CHANGED, NEW, Store

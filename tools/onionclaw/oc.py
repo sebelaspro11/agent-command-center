@@ -176,9 +176,11 @@ def status() -> None:
     else:
         print("  .onion search / fetch / crawl / renew : UNAVAILABLE — no Tor circuit")
         print("      Every .onion claim must be recorded as 'not observed directly'.")
-    print("  clearnet collectors (CISA KEV)        : AVAILABLE")
+    print("  clearnet collectors                   : AVAILABLE")
+    print("      CISA KEV · leak-site recent victims · group infrastructure")
+    print("      (api.ransomware.live serves JSON over IPv4 only; the vendored")
+    print("       ipv4_patch.py forces IPv4 — without it every call 404s)")
     print("  IOC extraction / ATT&CK / STIX export : AVAILABLE")
-    print("  leak-site collector (ransomware.live) : BROKEN upstream — API 404 as of 2026-12-03")
     print()
     print("  analysis modes: threat_intel, ransomware (personal_identity and")
     print("  corporate are refused by this wrapper).")

@@ -68,6 +68,11 @@ from typing import Iterator, Optional
 from urllib.parse import urljoin, urlparse, quote_plus, parse_qs, unquote
 
 import requests
+
+# Local patch (not upstream): prefer IPv4 for clearnet; see ipv4_patch.py.
+import ipv4_patch
+ipv4_patch.apply()
+
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from requests.adapters import HTTPAdapter

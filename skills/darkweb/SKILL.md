@@ -80,19 +80,21 @@ Do not attempt to work around these; they are not suggestions:
   without a SOCKS listener, so a dead circuit cannot be misread as an empty
   result.
 
-### Known defects in the engine
+### Known limits you must respect
 
-State these if they affect your work rather than routing around them:
-
-- The leak-site collector (`swarm --only leaksites`) calls
-  `api.ransomware.live/v2/recentvictims`, which returns **404** as of
-  2026-12-03. It yields nothing. Do not report that as "no victims found".
-- The engine does **not** consult `robots.txt`. The workspace forbids bypassing
-  robots controls, so check a site's `robots.txt` yourself before crawling, and
-  record a refusal as an access failure.
-- `ransomware.live`'s free tier is "personal use only, 1 request/minute/endpoint".
-  Do not build a client deliverable on it without the operator checking the
-  licence.
+- **Clearnet collectors work; they need IPv4.** `api.ransomware.live` serves JSON
+  over IPv4 and the site's HTML 404 page over IPv6. The vendored `ipv4_patch.py`
+  forces IPv4, so the collectors work without you doing anything. If a clearnet
+  source ever returns an HTML page where you expected JSON, suspect the address
+  family before concluding the endpoint was removed.
+- **Rate limit is 1 request/minute per endpoint** on the free API, and their
+  terms say personal use only. Do not loop a collector. One sweep per
+  investigation is enough; the store deduplicates by itself.
+- **The engine does not consult `robots.txt`.** The workspace forbids bypassing
+  robots controls: check it yourself before crawling, and record a refusal as an
+  access failure.
+- `.onion` capability still depends on a Tor circuit. Check `oc.py status`; if it
+  says UNAVAILABLE, an exit-3 access failure is the finding.
 
 Full review, licence trail and verification: `tools/onionclaw/PROVENANCE.md`.
 

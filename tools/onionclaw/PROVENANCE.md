@@ -53,19 +53,36 @@ was not copied either: this workspace writes its own agent contract in
 
 ## Known defects found on adoption (2026-12-03)
 
-1. **Leak-site collector is broken against current upstream.** `swarm.py
-   --only leaksites` requests `https://api.ransomware.live/v2/recentvictims`,
-   which now returns **404**. Confirmed directly against the API, not inferred.
-   `--only kev` still works (1,810 entries fetched live).
+1. **RESOLVED 2026-12-03 — leak-site collector appeared broken; it was IPv6.**
+   `swarm.py --only leaksites` requested
+   `https://api.ransomware.live/v2/recentvictims` and got an HTML **404**. That
+   was first recorded here as an upstream endpoint removal. **That diagnosis was
+   wrong.** The host publishes both an A and an AAAA record pointing at
+   different backends: over IPv6 it serves the marketing site's 404 page for
+   every path, over IPv4 it serves the JSON. `curl -4` returns **200**;
+   `curl` (IPv6) returns **404**. Their own API page marks v1 and v2
+   "🚫 No IPv6 support".
+
+   Fix: `vendor/ipv4_patch.py`, a local patch (not upstream) that sets
+   `urllib3.util.connection.HAS_IPV6 = False`, imported by `collectors.py` and
+   `sicry.py`. `OC_ALLOW_IPV6=1` restores upstream behaviour. After the patch the
+   full sweep returns: CISA KEV 1,810 · leak sites 100 victims · group
+   infrastructure 1,145 · wallets 0. Upstream suite still 117 passed, 1 skipped.
+
+   The general lesson, which is why this is written down: a 404 is not proof an
+   endpoint was removed. Check the address family before concluding anything
+   about the server.
 2. **Tor is unreachable from this host.** The tor binary bootstraps to 10% and
    then every relay TLS handshake dies (`unexpected eof while reading`), which is
    egress filtering rather than an outage: TLS to ordinary hosts on the same port
    succeeds. Every Tor-dependent command — `search`, `fetch`, `crawl`,
    `renew`, `.onion` monitoring — is therefore inoperable here, and the wrapper
    refuses them rather than letting them time out.
-3. **ransomware.live's free tier is "personal use only, 1 request/minute/endpoint"**
-   per the tool's own doctor. Any business or client use needs an API key and a
-   licence check by whoever operates it.
+3. **ransomware.live's free API is "personal use only, 1 request/minute/endpoint"**,
+   stated on their own API page and in the tool's doctor. Any business or client
+   use needs the PRO API key and a check of their Terms & Conditions by whoever
+   operates it. The observable limit today is 120 requests/minute per IP on the
+   public host; the per-endpoint 1/min figure is the documented v2 cap.
 
 ## Boundaries this workspace imposes on the engine
 

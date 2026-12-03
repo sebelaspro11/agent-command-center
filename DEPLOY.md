@@ -125,11 +125,18 @@ still gets the clearnet collectors, IOC extraction, ATT&CK mapping and STIX
 export.
 
 Read `oc.py status` before promising anyone `.onion` collection. It reports, per
-capability, what actually works on this host — including that the leak-site
-collector is broken against the current `api.ransomware.live` endpoint (404 as of
-2026-12-03). A host with a working Tor SOCKS listener on `127.0.0.1:9050`
-enables search, fetch and crawl with no code change; add `ControlPort 9051` for
-circuit rotation.
+capability, what actually works on this host. A host with a working Tor SOCKS
+listener on `127.0.0.1:9050` enables search, fetch and crawl with no code change;
+add `ControlPort 9051` for circuit rotation.
+
+The clearnet collectors need IPv4: `api.ransomware.live` serves JSON over IPv4
+and the site's HTML 404 page over IPv6. The vendored `ipv4_patch.py` forces IPv4
+so this works out of the box, but if you replace the HTTP layer, keep that in
+mind — a 404 there means the wrong address family, not a removed endpoint.
+
+A full sweep on a working host returns roughly: CISA KEV 1,810 · leak sites 100
+victims · group infrastructure 1,145. If yours returns zeros across the board,
+check `oc.py status` before assuming the feeds are empty.
 
 If you want `.onion` access, run Tor on the same host:
 

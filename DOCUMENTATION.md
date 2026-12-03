@@ -447,12 +447,22 @@ Capability on the reference host, as reported by `oc.py status`:
 | `.onion` search, fetch, crawl, circuit rotation | **unavailable** — no Tor circuit; egress blocks relay TLS |
 | Clearnet collectors (CISA KEV) | available — 1,810 entries fetched live |
 | IOC extraction, ATT&CK mapping, STIX export, graph, risk | available |
-| Leak-site collector (`ransomware.live`) | **broken upstream** — endpoint returns 404 as of 2026-12-03 |
+| Leak-site + group-infrastructure collectors | available — 100 victims, 1,145 group records fetched live (IPv4 only; see below) |
 | Local LLM analysis (`threat_intel`, `ransomware`) | available — `qwen3.5:4b` via Ollama |
 
-Two defects are carried openly rather than patched: the leak-site endpoint drift,
-and the engine not consulting `robots.txt` (the skill tells the child to check it
-itself). Licence trail, review method and verification: `tools/onionclaw/PROVENANCE.md`.
+One real defect was found and fixed here. `api.ransomware.live` publishes an A
+and an AAAA record with different backends: over IPv6 every path returns the
+marketing site's HTML 404 page, over IPv4 the JSON. urllib3 preferred IPv6, so
+the leak-site collector looked like a removed endpoint. The vendored
+`ipv4_patch.py` forces IPv4 for clearnet; after it, a full sweep returned 1,810
+KEV entries, 100 victims and 1,145 group records. The general lesson is recorded
+in the provenance file: a 404 is not proof an endpoint was removed.
+
+Carried openly rather than patched: the engine does not consult `robots.txt`
+(the skill requires the child to check it), and the free API is documented as
+personal use only at 1 request/minute per endpoint.
+
+Licence trail, review method and verification: `tools/onionclaw/PROVENANCE.md`.
 
 ---
 
@@ -798,8 +808,9 @@ Stated because a system that hides its limits is graded the way it grades others
   the engine bootstraps to 10% and stops. Every `.onion` capability is reported
   unavailable rather than empty. A host with a working circuit changes this
   without a code change — the guard detects the SOCKS listener.
-- **The leak-site collector is broken upstream.** `api.ransomware.live/v2/recentvictims`
-  returns 404 as of 2026-12-03. Do not read its silence as "no victims".
+- **Clearnet sources may need IPv4.** `api.ransomware.live` serves the site's 404
+  page over IPv6 and JSON over IPv4. The engine forces IPv4; a differently-built
+  client on this host may not, and will misread every endpoint as removed.
 - **The engine does not honour `robots.txt`.** The Dark Web skill requires the
   child to check it before crawling; that is a rule, not an enforced mechanism.
 - **`ANALYSIS` has no specialist.** The desk exists on the floor and lights up
