@@ -15,8 +15,12 @@ dashboard/backend/data/*.jsonl
 
 # Run output: logs, usage JSON, captured evidence pages
 logs/
-cases/*/evidence/pages/
-cases/*/evidence/*.json
+
+# Case work never leaves this host. Case material names real people; it is not
+# published to a remote. The directories stay on disk, untracked.
+cases/
+tudm-drug-cases/
+
 *.usage.json
 
 # Secrets must never enter git
