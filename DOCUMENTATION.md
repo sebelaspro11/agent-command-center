@@ -438,13 +438,30 @@ process boundary rather than trusting the prompt:
 |---|---|
 | No breach/PII analysis | `ask.py` modes `personal_identity` and `corporate` are refused before the engine runs |
 | No case material to a third party | LLM pinned to local Ollama; cloud provider keys stripped from the child environment |
-| No silent null from a dead circuit | `search`/`fetch`/`crawl`/`renew` exit 3 without a SOCKS listener, instead of timing out per engine |
+| No silent null from a wedged circuit | `search`/`fetch`/`crawl`/`renew` exit 3 unless a SOCKS CONNECT actually completes |
+
+The last row is subtler than it looks, and the guard got it wrong once. A Tor
+daemon whose relays are filtered still listens on 9050, still answers the SOCKS
+greeting, and never builds a circuit — so a bare TCP connect says "up" while
+every request hangs and then times out. Reporting that as available is how an
+agent ends up recording a blocked fetch as "no source found".
+
+The guard therefore distinguishes three states, not two:
+
+| State | Meaning | Consequence |
+|---|---|---|
+| `UP` | a SOCKS CONNECT completed | `.onion` commands run |
+| `WEDGED` | listening, greeting answered, no circuit | refuse with exit 3; relay traffic is being dropped |
+| `DOWN` | nothing on the port | refuse with exit 3 |
+
+`tools/onionclaw/test_guard.py` pins this with a fake SOCKS server that answers
+the greeting and never completes a CONNECT — the exact shape of the bug.
 
 Capability on the reference host, as reported by `oc.py status`:
 
 | Capability | State |
 |---|---|
-| `.onion` search, fetch, crawl, circuit rotation | **unavailable** — no Tor circuit; egress blocks relay TLS |
+| `.onion` search, fetch, crawl, circuit rotation | **unavailable** — Tor runs, bootstraps to 10%, `WEDGED`; relay TLS read 0 bytes |
 | Clearnet collectors (CISA KEV) | available — 1,810 entries fetched live |
 | IOC extraction, ATT&CK mapping, STIX export, graph, risk | available |
 | Leak-site + group-infrastructure collectors | available — 100 victims, 1,145 group records fetched live (IPv4 only; see below) |
@@ -804,10 +821,12 @@ Stated because a system that hides its limits is graded the way it grades others
 
 - **No login on the dashboard.** A public tunnel exposes agent status, tool names
   and session IDs. Not evidence, but operational metadata.
-- **No Tor on the reference host.** Egress filtering drops TLS to Tor relays, so
-  the engine bootstraps to 10% and stops. Every `.onion` capability is reported
-  unavailable rather than empty. A host with a working circuit changes this
-  without a code change — the guard detects the SOCKS listener.
+- **Tor cannot build a circuit on the reference host.** Tor is installed and the
+  daemon runs, but relay TLS is dropped (`handshake read 0 bytes`, `no peer
+  certificate`) while clearnet TLS on the same port completes normally, and a
+  directory authority refuses TCP. The engine reports `WEDGED` and refuses every
+  `.onion` command with exit 3. A host with a working circuit changes this with
+  no code change — the guard probes for a real CONNECT.
 - **Clearnet sources may need IPv4.** `api.ransomware.live` serves the site's 404
   page over IPv6 and JSON over IPv4. The engine forces IPv4; a differently-built
   client on this host may not, and will misread every endpoint as removed.

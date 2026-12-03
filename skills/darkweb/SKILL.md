@@ -59,11 +59,17 @@ the exit code:
 |---|---|---|
 | 0 | ran | the finding |
 | 2 | refused by workspace policy | nothing — do not rephrase and retry |
-| 3 | prerequisite missing (no Tor) | an access failure, not "no source found" |
+| 3 | prerequisite missing: no Tor, or Tor cannot build a circuit | an access failure, not "no source found" |
 | 4 | engine error | the failure, verbatim |
 
 **Exit 3 is a finding.** Record it in the access statement. An engine that could
 not reach the network has not established that nothing exists.
+
+`status` distinguishes `DOWN` (no daemon) from `WEDGED` (daemon running, no
+circuit, relay traffic dropped). `WEDGED` is the common case behind a corporate
+filter, and it is the one that used to look like success: the port is open and
+the SOCKS greeting answers, but nothing crosses the network. Do not describe a
+`WEDGED` host as having "no Tor" — it has Tor, and Tor cannot reach its relays.
 
 ### Boundaries the guard enforces in code
 

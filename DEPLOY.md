@@ -138,6 +138,14 @@ A full sweep on a working host returns roughly: CISA KEV 1,810 · leak sites 100
 victims · group infrastructure 1,145. If yours returns zeros across the board,
 check `oc.py status` before assuming the feeds are empty.
 
+`oc.py status` reports Tor in one of three states, and the middle one catches
+people: `UP` (a circuit carried a request), `WEDGED` (the daemon runs and answers
+the SOCKS greeting, but relay traffic is dropped, so nothing crosses), `DOWN` (no
+daemon). `WEDGED` is what you get behind an egress filter, and it looks healthy
+if you only check whether the port is open. The guard refuses `.onion` commands
+in that state rather than stalling. Tor bridges (`obfs4`/`snowflake`) are the
+usual remedy; whether they are permitted is a network-policy decision.
+
 If you want `.onion` access, run Tor on the same host:
 
 ```bash

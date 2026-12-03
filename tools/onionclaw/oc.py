@@ -104,12 +104,68 @@ def deps_ok() -> bool:
         return False
 
 
-def tor_up(timeout: float = 1.5) -> bool:
+def _tcp_open(timeout: float = 1.5) -> bool:
     try:
         with socket.create_connection((TOR_HOST, TOR_PORT), timeout=timeout):
             return True
     except OSError:
         return False
+
+
+def _socks_connect(dest: str, port: int, timeout: float) -> int | None:
+    """SOCKS5 CONNECT through the local Tor. Returns the reply code, or None.
+
+    Reply code 0 means a circuit actually exists and carried the request.
+    Any other value, or None, means it did not.
+    """
+    try:
+        s = socket.create_connection((TOR_HOST, TOR_PORT), timeout=timeout)
+    except OSError:
+        return None
+    try:
+        s.settimeout(timeout)
+        s.sendall(b"\x05\x01\x00")
+        if s.recv(2) != b"\x05\x00":
+            return None                      # Tor wedged: no greeting reply
+        host = dest.encode()
+        s.sendall(
+            b"\x05\x01\x00\x03" + bytes([len(host)]) + host
+            + port.to_bytes(2, "big")
+        )
+        reply = s.recv(10)
+        return reply[1] if len(reply) > 1 else None
+    except (OSError, socket.timeout):
+        return None
+    finally:
+        s.close()
+
+
+# Substituted by a test double. Real endpoint: Tor Project's own check host.
+CIRCUIT_PROBE = ("check.torproject.org", 443)
+
+
+def tor_state(timeout: float = 12.0) -> str:
+    """DOWN | WEDGED | UP.
+
+    A TCP connect to 9050 proves only that the daemon is listening. A Tor whose
+    relays are unreachable listens, answers the SOCKS greeting, and never builds
+    a circuit -- every request then hangs until the client times out. Reporting
+    that as available sends the agent into a 45-second stall per engine and lets
+    it record real access failures as "nothing found".
+
+    WEDGED is therefore its own state, and it is the one an operator most often
+    meets behind an egress filter.
+    """
+    if not _tcp_open(1.5):
+        return "DOWN"
+    if _socks_connect(*CIRCUIT_PROBE, timeout) == 0:
+        return "UP"
+    return "WEDGED"
+
+
+def tor_up() -> bool:
+    """True only when a circuit exists, not merely when the port is open."""
+    return tor_state() == "UP"
 
 
 def child_env() -> dict[str, str]:
@@ -168,11 +224,22 @@ def status() -> None:
     print(f"  vendor    : {VENDOR}")
     print(f"  python    : {interp()}")
     print(f"  deps      : {'OK' if deps_ok() else 'MISSING — run deploy/onionclaw-setup.sh'}")
-    print(f"  tor socks : {TOR_HOST}:{TOR_PORT} -> {'UP' if tor_up() else 'DOWN'}")
+    state = tor_state()
+    detail = {
+        "UP": "a circuit exists and carried a SOCKS CONNECT",
+        "WEDGED": "daemon listening, no circuit — relay traffic is being dropped",
+        "DOWN": "nothing listening on the SOCKS port",
+    }[state]
+    print(f"  tor       : {state} ({TOR_HOST}:{TOR_PORT} — {detail})")
     print(f"  llm       : local ollama {OLLAMA_BASE} ({OLLAMA_MODEL}), cloud keys stripped")
     print()
-    if tor_up():
+    if state == "UP":
         print("  .onion search / fetch / crawl / renew : AVAILABLE")
+    elif state == "WEDGED":
+        print("  .onion search / fetch / crawl / renew : UNAVAILABLE — Tor cannot build a circuit")
+        print("      The daemon is running and answering; its relays are unreachable.")
+        print("      A fetch would hang, then time out. Do not read that as 'no source found'.")
+        print("      Every .onion claim must be recorded as 'not observed directly'.")
     else:
         print("  .onion search / fetch / crawl / renew : UNAVAILABLE — no Tor circuit")
         print("      Every .onion claim must be recorded as 'not observed directly'.")
@@ -197,6 +264,11 @@ def main(argv: list[str]) -> int:
         status()
         return 0
 
+    # Machine-readable Tor state for the setup script and for supervisors.
+    if cmd == "_tor-state":
+        print(tor_state())
+        return 0
+
     if cmd == "doctor":
         run("doctor.py", rest)
 
@@ -204,14 +276,25 @@ def main(argv: list[str]) -> int:
         run("check_tor.py", rest)
 
     if cmd in TOR_REQUIRED:
-        if not tor_up():
+        state = tor_state()
+        if state != "UP":
+            if state == "WEDGED":
+                print(
+                    f"PREREQUISITE MISSING: Tor is running on {TOR_HOST}:{TOR_PORT} but "
+                    "cannot build a circuit.\n"
+                    "Its relay traffic is being dropped, so every request would hang and\n"
+                    "then time out. Nothing was fetched.",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    f"PREREQUISITE MISSING: no Tor SOCKS listener on {TOR_HOST}:{TOR_PORT}.\n"
+                    "Nothing was fetched.",
+                    file=sys.stderr,
+                )
             print(
-                f"PREREQUISITE MISSING: no Tor SOCKS listener on {TOR_HOST}:{TOR_PORT}.",
-                file=sys.stderr,
-            )
-            print(
-                "Nothing was fetched. Record this as an access failure — it is a\n"
-                "finding, not an empty result. Do not report 'no source found'.",
+                "Record this as an access failure — it is a finding, not an empty\n"
+                "result. Do not report 'no source found'.",
                 file=sys.stderr,
             )
             return 3

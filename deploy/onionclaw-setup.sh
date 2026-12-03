@@ -86,15 +86,29 @@ fi
 # ---------------------------------------------------------------- tor
 echo
 echo "Tor"
-if timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9050' 2>/dev/null; then
-  ok "SOCKS listener on 127.0.0.1:9050 — .onion commands available"
+if [[ $DRY -eq 0 ]] && command -v python3 >/dev/null; then
+  tstate=$(python3 "$OC/oc.py" _tor-state 2>/dev/null || echo UNKNOWN)
 else
-  warn "no SOCKS listener on 127.0.0.1:9050"
-  printf '      .onion search, fetch, crawl and renew will report UNAVAILABLE.\n'
-  printf '      That is honest, not a fault of this setup. To enable them:\n'
-  printf '        sudo apt install tor && sudo systemctl start tor\n'
-  printf '      Then add ControlPort 9051 + CookieAuthentication 1 for renew.py.\n'
+  timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9050' 2>/dev/null && tstate=PORT_OPEN || tstate=DOWN
 fi
+
+case "$tstate" in
+  UP)
+    ok "Tor circuit is up — search, fetch and crawl available" ;;
+  WEDGED)
+    warn "Tor is running on 9050 but cannot build a circuit"
+    printf '      The daemon listens and answers, then every request hangs. Relay\n'
+    printf '      traffic is being dropped upstream — usually an egress firewall or a\n'
+    printf '      transparent proxy. .onion commands will refuse (exit 3) rather than\n'
+    printf '      stall. Bridges (obfs4/snowflake) are the usual answer.\n' ;;
+  PORT_OPEN)
+    warn "SOCKS port open — circuit not verified (oc.py unavailable)" ;;
+  *)
+    warn "no Tor SOCKS listener on 127.0.0.1:9050"
+    printf '      .onion search, fetch, crawl and renew will report UNAVAILABLE.\n'
+    printf '      That is honest, not a fault of this setup. To enable them:\n'
+    printf '        sudo apt install tor && sudo systemctl start tor\n' ;;
+esac
 if timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9051' 2>/dev/null; then
   ok "ControlPort 9051 — circuit rotation available"
 else

@@ -84,6 +84,35 @@ was not copied either: this workspace writes its own agent contract in
    operates it. The observable limit today is 120 requests/minute per IP on the
    public host; the per-endpoint 1/min figure is the documented v2 cap.
 
+## Defect found in this workspace's own guard (2026-12-03)
+
+`oc.py` reported `.onion` capability as AVAILABLE whenever TCP connect to
+127.0.0.1:9050 succeeded. On this host that was a false positive: Tor is
+installed, the service is active, the port is open and the SOCKS greeting is
+answered — but no circuit can be built, because relay TLS is dropped (handshake
+reads 0 bytes, no peer certificate) while clearnet TLS on the same port completes
+normally, and a directory authority refuses TCP outright.
+
+So `status` printed AVAILABLE, and a `fetch` would have hung for 45 seconds per
+engine and then returned nothing — the precise failure the guard exists to
+prevent, produced by the guard itself.
+
+Fixed by probing an actual SOCKS CONNECT rather than a TCP connect, and by
+reporting three states instead of two:
+
+| State | Meaning |
+|---|---|
+| `UP` | CONNECT completed; `.onion` commands run |
+| `WEDGED` | listening, greeting answered, no circuit; refuse with exit 3 |
+| `DOWN` | nothing on the port; refuse with exit 3 |
+
+`tools/onionclaw/test_guard.py` pins it with a fake SOCKS server that answers the
+greeting and never completes a CONNECT.
+
+This is recorded because the general lesson outlives the fix: **a listening port
+is not a working service**, and a capability check that cannot fail honestly is
+worse than no check.
+
 ## Boundaries this workspace imposes on the engine
 
 Upstream is a general-purpose threat-intel tool. This workspace is narrower, and
