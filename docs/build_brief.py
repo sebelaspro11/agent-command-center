@@ -38,7 +38,7 @@ DOC_SUB = "Capability Briefing for Executive Review"
 CLASSIFICATION = "INTERNAL"
 AUTHOR = "Intelligence Engineering"
 PREPARED = date(2026, 12, 4)
-VERSION = "1.1"
+VERSION = "1.2"
 
 
 # ---------------------------------------------------------------- helpers
@@ -288,7 +288,7 @@ def build() -> None:
     ht.rows[0].cells[1].width = Cm(4.0)
     fixed_layout(ht)
     lc, rc = ht.rows[0].cells
-    cell_text(lc, DOC_TITLE + " — Capability Brief", size=8, color=GREY)
+    cell_text(lc, DOC_TITLE + " | Capability Brief", size=8, color=GREY)
     cell_text(rc, CLASSIFICATION, size=8, bold=True, color=ACCENT,
               align=WD_ALIGN_PARAGRAPH.RIGHT)
     # rule under header
@@ -313,7 +313,7 @@ def build() -> None:
     ft.rows[0].cells[2].width = Cm(6.2)
     fixed_layout(ft)
     c1, c2, c3 = ft.rows[0].cells
-    cell_text(c1, f"v{VERSION} · {PREPARED.day} {PREPARED:%B %Y}", size=8, color=GREY)
+    cell_text(c1, f"v{VERSION} | {PREPARED.day} {PREPARED:%B %Y}", size=8, color=GREY)
     cell_text(c2, CLASSIFICATION, size=8, color=GREY,
               align=WD_ALIGN_PARAGRAPH.CENTER)
     p3 = c3.paragraphs[0]
@@ -382,7 +382,7 @@ def build() -> None:
         ("Prepared by", AUTHOR),
         ("Date", f"{PREPARED.day} {PREPARED:%B %Y}"),
         ("Briefing length", "15 minutes (running order on page 2)"),
-        ("Classification", f"{CLASSIFICATION} — not for external distribution"),
+        ("Classification", f"{CLASSIFICATION}: not for external distribution"),
     ]
     for i, (k, v) in enumerate(rows):
         shade(meta.rows[i].cells[0], BANDFILL)
@@ -401,17 +401,17 @@ def build() -> None:
          "The brief is written to be spoken, not read aloud verbatim. Two parts "
          "are timed differently and should be called out to the audience:")
 
-    bullet(doc, "sections 1–3 and 5–9, about ten minutes at a normal pace. "
+    bullet(doc, "sections 1-3 and 5-9, about eleven minutes at a normal pace. "
                 "This is the spoken brief.",
-           bold_lead="Spoken — ")
+           bold_lead="Spoken: ")
     bullet(doc, "section 4.3, about six minutes of reading if taken aloud. "
                 "It is reference material to leave with the audience: name one "
                 "agent, show the source column, and move on.",
-           bold_lead="Reference — ")
+           bold_lead="Reference: ")
 
     body(doc,
          "Reading every section aloud would take the full fifteen minutes with no "
-         "time for questions. The running order below is built for the nine-minute "
+         "time for questions. The running order below is built for the eleven-minute "
          "spoken version, keeping section 4 to the role table on this page.")
 
     add_table(
@@ -420,16 +420,19 @@ def build() -> None:
         [
             ["1", "What it is", "A team of agents that produces a reviewed report, "
              "not a chat transcript", "2"],
-            ["2", "How it is built", "Four components and one shared event feed", "2"],
+            ["2", "How it is built", "Four components, one shared event feed, and the "
+             "three.js scene that draws it", "2"],
+            ["2.1", "The 3D frontend (reference)", "Twelve modules and what each one "
+             "renders, if someone asks how the room is drawn", "*"],
             ["3", "Features", "Live command room, browser tasking, report delivery", "2"],
             ["4", "The agents", "Seven roles, six delegated; each owns one artefact", "3"],
             ["4.3", "Skills and sources (reference)", "Where each procedure came "
-             "from, with URLs — hand out, do not read", "*"],
+             "from, with URLs; hand out, do not read", "*"],
             ["5", "How an investigation runs", "Five phases, gated in dependency order", "2"],
             ["6", "Self-learning", "Bounded, evidence-gated, reversible", "2"],
             ["7", "Delivery to Telegram", "Opt-in, documented, one command", "1"],
             ["8", "Verified capability and limits", "What is proven, what is not", "1"],
-            ["9", "Decision requested", "What we need from leadership", "—"],
+            ["9", "Decision requested", "What we need from leadership", "-"],
         ],
         widths=[1.0, 5.2, 9.2, 1.0],
     )
@@ -439,7 +442,7 @@ def build() -> None:
 
     body(doc,
          "An instruction goes to a lead analyst agent. The lead delegates to six "
-         "specialists — collection from the open web, social platforms and the "
+         "specialists: collection from the open web, social platforms and the "
          "dark web; verification; link analysis; reporting. Each specialist owns "
          "one kind of artefact and no other. A reviewer checks the output before "
          "anything is called finished.")
@@ -460,15 +463,15 @@ def build() -> None:
 
     h2(doc, "Why this is different from using a chat assistant")
     bullet(doc, "a chat assistant produces text; this produces a case file with "
-                "traceable provenance", bold_lead="Output — ")
+                "traceable provenance", bold_lead="Output: ")
     bullet(doc, "one model does every step; here seven roles are separated so "
                 "that the agent collecting evidence cannot also grade it",
-           bold_lead="Separation — ")
+           bold_lead="Separation: ")
     bullet(doc, "conflicts are averaged away; here contradictory findings are "
                 "both retained, because the conflict is itself intelligence",
-           bold_lead="Contradiction — ")
-    bullet(doc, "a gap looks like a thin answer; here “no open source located” is "
-                "an explicit, auditable result", bold_lead="Gaps — ")
+           bold_lead="Contradiction: ")
+    bullet(doc, "a gap looks like a thin answer; here 'no open source located' is "
+                "an explicit, auditable result", bold_lead="Gaps: ")
 
     # ================================================== 2
     h1(doc, "2. How it is built")
@@ -508,21 +511,80 @@ def build() -> None:
             "zero, including the settings that silently break the display if "
             "missed.")
 
+    # ------------------------------------------------------ 2.1
+    h2(doc, "2.1 The three.js frontend, component by component")
+
+    body(doc,
+         "The command room is not a video or a pre-rendered scene. It is live "
+         "geometry built in the browser with three.js and React Three Fiber, "
+         "rendered every frame, and driven entirely by the event feed. The code "
+         "is split into twelve modules, each with one job, so a change to how a "
+         "desk looks never touches how the floor is lit. (A thirteenth file, "
+         "Robot.jsx, holds a 3D figure from an earlier design and is not "
+         "imported anywhere; it is noted here rather than quietly omitted.)")
+
+    add_table(
+        doc,
+        ["Component", "What it renders", "Why it is separate"],
+        [
+            ["Scene3D.jsx", "The scene root: camera, lighting, image-based "
+             "environment lighting, and the wiring from agent status to each "
+             "desk", "The only place that knows the event feed exists"],
+            ["Facility.jsx", "The room itself: carpet, walls, video wall, raised "
+             "command dais, briefing room, equipment racks, wall clock",
+             "Static architecture, built once and never re-mounted"],
+            ["Workstation.jsx", "One desk: the surface, monitors, chair, cable "
+             "tray, machine, and the content painted on each screen",
+             "Reused eight times, so desk geometry is defined once"],
+            ["Worker.jsx", "A seated analyst: pose state machine, face, hands, "
+             "and posture blending between idle, working and thinking",
+             "The most complex animation; isolated so it can be tuned alone"],
+            ["Walker.jsx", "Two standing analysts with a planted gait, carried "
+             "props and pauses", "Different locomotion model from a seated figure"],
+            ["NamePlate.jsx", "The floating role label above each desk",
+             "Text rendering has its own cost and billboarding rules"],
+            ["Tasking.jsx", "The operator panel for starting and stopping a run",
+             "The only interactive surface over the scene"],
+            ["Glow.jsx", "Additive screen and floor spill",
+             "Shared effect, so glow is consistent everywhere"],
+            ["SoftShadow.jsx", "One radial-gradient contact shadow texture reused "
+             "on every object", "Avoids a shadow map per object, which would be "
+             "the first thing to exhaust frame budget"],
+            ["lib/roster.js", "Per-role appearance, body language and desk "
+             "position, as data", "A new discipline is one table entry"],
+            ["lib/motion.js", "Damping, spring envelopes, typing and blink "
+             "rhythms, and the reduced-motion guard", "Motion maths in one place, "
+             "testable apart from the scene"],
+            ["lib/screen.js", "Canvas painters for the monitor contents",
+             "Screen text is drawn to a texture, not built as 3D text"],
+        ],
+        widths=[3.0, 7.6, 5.8],
+        font=8.2,
+    )
+
+    body(doc,
+         "Two consequences worth stating. First, the visual state is derived, "
+         "not authored: a desk lights up because an event arrived, so the room "
+         "cannot show activity the agents did not report. Second, motion is "
+         "frame-rate independent and respects the operating system\'s "
+         "reduced-motion setting, so the same posture settles in the same time "
+         "on any display.")
+
     # ================================================== 3
     h1(doc, "3. Features")
 
     h2(doc, "3.1 The command room")
     body(doc,
          "Eight workstations arranged around a video wall and a raised command "
-         "dais. Each station has its own body language — lean, head movement, "
-         "typing rhythm — so a glance at the room reads as a staffed floor rather "
+         "dais. Each station has its own body language (lean, head movement, "
+         "typing rhythm), so a glance at the room reads as a staffed floor rather "
          "than a diagram. Motion is frame-rate independent and respects the "
          "operating system's reduced-motion setting.")
 
     body(doc,
          "The display is a viewer. Starting it starts no agent, and it never "
          "holds evidence. It shows only state and a one-line description of the "
-         "current activity, both taken from the feed — so the screen cannot claim "
+         "current activity, both taken from the feed, so the screen cannot claim "
          "an agent is doing something the feed did not report.")
 
     h2(doc, "3.2 Tasking and control")
@@ -633,18 +695,18 @@ def build() -> None:
          "These are not theoretical. Each has occurred in this system and is now "
          "blocked by ownership rather than by instruction:")
     bullet(doc, "has graded its own intuition",
-           bold_lead="A collector that writes a relationship — ")
+           bold_lead="A collector that writes a relationship ")
     bullet(doc, "has graded its own work",
-           bold_lead="A verifier that collects — ")
+           bold_lead="A verifier that collects ")
     bullet(doc, "has overruled the grader",
-           bold_lead="A reporter that re-grades — ")
+           bold_lead="A reporter that re-grades ")
     bullet(doc, "has removed the reviewer",
-           bold_lead="A lead that writes the report — ")
+           bold_lead="A lead that writes the report ")
 
     h2(doc, "4.2 Desktop-to-dashboard mapping")
     body(doc,
          "The floor shows eight stations. The eighth exists on the display but "
-         "has no delegated role — analytic judgement is distributed across "
+         "has no delegated role. Analytic judgement is distributed across "
          "verification, link analysis, reporting and the lead. It is labelled "
          "honestly rather than given a job to make the room look busier.")
 
@@ -659,7 +721,7 @@ def build() -> None:
             ["Verification", "Verification", "Grading and confidence"],
             ["Knowledge graph", "Link analysis", "Entities and relationships"],
             ["Reporting", "Reporting", "The consolidated report"],
-            ["Analysis", "— (no role)", "Shown for completeness; no delegated work"],
+            ["Analysis", "None (no role)", "Shown for completeness; no delegated work"],
         ],
         widths=[3.4, 4.0, 9.0],
     )
@@ -667,8 +729,8 @@ def build() -> None:
     # ------------------------------------------------------ 4.3
     h1(doc, "4.3 Each agent: skills, capability and source", page_break=True)
 
-    callout(doc, "Reference section — not for reading aloud.",
-            "This part answers “where did each procedure come from”. It is meant "
+    callout(doc, "Reference section, not for reading aloud.",
+            "This part answers 'where did each procedure come from'. It is meant "
             "to be handed over, or used if someone questions a source. Speaking "
             "it would take about six minutes on its own.")
 
@@ -683,8 +745,8 @@ def build() -> None:
     body(doc,
          "Two points of honesty about the table. First, the Lead's reference is "
          "a skill already installed with the agent runtime, not a public "
-         "repository, so it has no URL. Second, one source — the Hugging Face "
-         "journalism space — publishes no licence; it was used only as a pointer "
+         "repository, so it has no URL. Second, one source, the Hugging Face "
+         "journalism space, publishes no licence; it was used only as a pointer "
          "file, with its face-search tooling explicitly excluded.",
          italic=True, color=GREY, size=9.5)
 
@@ -711,11 +773,11 @@ def build() -> None:
             "skill": "skills/lead-analyst/SKILL.md",
             "sources": [
                 ["osint-investigation.md",
-                 "No public URL — shipped with the agent runtime",
+                 "No public URL: shipped with the agent runtime",
                  "MIT (bundled)"],
                 ["structured-analysis.md",
                  "https://github.com/frangelbarrera/osint-agent-skills",
-                 "MIT — 2 of 117 files; rewritten"],
+                 "MIT; 2 of 117 files, rewritten"],
             ],
         },
         {
@@ -742,7 +804,7 @@ def build() -> None:
                  "https://github.com/Ghongha007/osint-skills/blob/main/skills/archive-evidence/SKILL.md", "MIT"],
                 ["osint-toolkit.md",
                  "https://huggingface.co/spaces/fdaudens/ai-journalism-skills",
-                 "not stated — pointer use only; face-search excluded"],
+                 "not stated; pointer use only, face-search excluded"],
             ],
         },
         {
@@ -757,16 +819,16 @@ def build() -> None:
                 "Building a narrative table with citations, and stating sentiment caveats rather than a single score",
                 "Ranking evidence for a trend and showing what was excluded",
                 "Recording a public post's state and timestamp before quoting it",
-                "Writing an explicit “what this cannot support” section",
+                "Writing an explicit 'what this cannot support' section",
             ],
             "skill": "skills/socmint/SKILL.md",
             "sources": [
                 ["social-listening-brief.md",
                  "https://github.com/ScrapeCreators/social-media-research-skills/blob/main/skills/social-listening-brief/SKILL.md",
-                 "MIT — shape only; paid API stripped"],
+                 "MIT; shape only, paid API stripped"],
                 ["trend-discovery.md",
                  "https://github.com/ScrapeCreators/social-media-research-skills/blob/main/skills/trend-discovery/SKILL.md",
-                 "MIT — shape only; paid API stripped"],
+                 "MIT; shape only, paid API stripped"],
             ],
         },
         {
@@ -787,9 +849,9 @@ def build() -> None:
             "skill": "skills/darkweb/SKILL.md",
             "sources": [
                 ["No skill vendored",
-                 "No public URL — the six supplied sources offered nothing "
+                 "No public URL: the six supplied sources offered nothing "
                  "credible for this discipline, so the local procedure is used",
-                 "—"],
+                 "None"],
                 ["OnionClaw v2.4.0 (engine)",
                  "https://github.com/JacobJandon/OnionClaw",
                  "Apache-2.0"],
@@ -805,7 +867,7 @@ def build() -> None:
                 "wrong, and caps any single-source finding at low confidence.",
             "caps": [
                 "Grading source reliability and information credibility as two independent axes",
-                "Detecting duplicate sourcing — twenty re-reports of one publisher count as one source",
+                "Detecting duplicate sourcing: twenty re-reports of one publisher count as one source",
                 "Verifying an image or video where the artefact itself is the claim",
                 "Extracting individual claims from prose so each can be graded on its own",
             ],
@@ -817,7 +879,7 @@ def build() -> None:
                  "https://github.com/Ghongha007/osint-skills/blob/main/skills/verify-image/SKILL.md", "MIT"],
                 ["fact-checker.md",
                  "https://huggingface.co/spaces/fdaudens/ai-journalism-skills",
-                 "not stated — extraction only; verdict rejected"],
+                 "not stated; extraction only, verdict rejected"],
             ],
         },
         {
@@ -831,7 +893,7 @@ def build() -> None:
             "caps": [
                 "A closed, directional vocabulary of sixteen relationship types, so no term is invented",
                 "Three-tier separation: direct, derived, and mere co-occurrence held outside the graph",
-                "Reading a network responsibly — checking what an export omits before drawing it",
+                "Reading a network responsibly: checking what an export omits before drawing it",
                 "Keeping a holding list of matches it declined to admit, and why",
             ],
             "skill": "skills/link-analysis/SKILL.md",
@@ -850,7 +912,7 @@ def build() -> None:
                 "human-review line. It does not re-grade or collect.",
             "caps": [
                 "Condensing without inflating: the decision-relevant finding first, numbers traceable to the register",
-                "Chart discipline — one question per chart, and a misleading chart refused",
+                "Chart discipline: one question per chart, and a misleading chart refused",
                 "A methodology section that admits limits rather than hiding them",
                 "Requirement-by-requirement coverage, marking what could not be answered",
             ],
@@ -870,7 +932,7 @@ def build() -> None:
     ]
 
     for a in skills:
-        h2(doc, f"{a['name']}  ·  {a['station']} station")
+        h2(doc, f"{a['name']} | {a['station']} station")
         body(doc, a["summary"], space_after=4)
         body(doc, f"Skill file: {a['skill']}", size=9, color=ACCENT, space_after=4)
 
@@ -961,19 +1023,19 @@ def build() -> None:
          "nothing from one case reaches the next unless something writes it to "
          "disk. So improvement can only mean one thing: the written procedures "
          "the specialists read get better between runs. That is a small, legible "
-         "surface — which is precisely why it can be gated and undone.")
+         "surface, which is precisely why it can be gated and undone.")
 
     h2(doc, "6.2 Why the obvious approach was rejected")
     body(doc,
-         "“Let the agent review its own run and rewrite its own instructions” is "
+         "'Let the agent review its own run and rewrite its own instructions' is "
          "the intuitive design. It failed here three times, each documented:")
     bullet(doc, "a budget limit refused the reporting agent, the runtime advised "
-                "the lead to finish the work itself, and it did — its own summary "
-                "read as success", bold_lead="The lead wrote the report — ")
+                "the lead to finish the work itself, and it did; its own summary "
+                "read as success", bold_lead="The lead wrote the report: ")
     bullet(doc, "every child was misclassified onto the reporting station; the "
-                "run looked correct on the display", bold_lead="The reporter collected — ")
-    bullet(doc, "a self-assessment would have reported “cancelled” and been "
-                "wrong", bold_lead="Stop did not stop — ")
+                "run looked correct on the display", bold_lead="The reporter collected: ")
+    bullet(doc, "a self-assessment would have reported 'cancelled' and been "
+                "wrong", bold_lead="Stop did not stop: ")
 
     body(doc,
          "The common shape: an agent's account of its own run is not evidence. "
@@ -1088,23 +1150,23 @@ def build() -> None:
 
     h2(doc, "8.1 Known limitations")
     bullet(doc, "the display has no login, so a public link exposes agent status "
-                "and session identifiers — it must not be published without "
-                "access control", bold_lead="Access control — ")
+                "and session identifiers. It must not be published without "
+                "access control", bold_lead="Access control: ")
     bullet(doc, "dark-web access on the reference host depends on bridge "
                 "configuration that does not survive a reboot; it is restored by "
-                "one script", bold_lead="Environment dependency — ")
+                "one script", bold_lead="Environment dependency: ")
     bullet(doc, "search indexes are partial and slow; three of seventeen engines "
                 "were unreachable when measured, so absence of a result is not "
-                "evidence of absence", bold_lead="Index coverage — ")
+                "evidence of absence", bold_lead="Index coverage: ")
     bullet(doc, "the local model handles a few hundred characters reliably, not "
                 "a full page; longer analysis needs either chunking work or a "
-                "larger model", bold_lead="Model capacity — ")
+                "larger model", bold_lead="Model capacity: ")
     bullet(doc, "a run is bounded by a delegation budget, so very large cases "
-                "need the final reporting step run separately", bold_lead="Delegation budget — ")
+                "need the final reporting step run separately", bold_lead="Delegation budget: ")
     bullet(doc, "the structured analytic techniques are written guidance, not a "
                 "gate. A lead under budget pressure can skip them, and the "
                 "validator would not notice. Enforcing them would mean requiring "
-                "the analysis in the delegation record", bold_lead="Analysis discipline — ")
+                "the analysis in the delegation record", bold_lead="Analysis discipline: ")
 
     callout(doc, "Maturity statement.",
             "This is a working prototype with real, measured output, not a "
@@ -1140,14 +1202,14 @@ def build() -> None:
 
     h2(doc, "Recommended immediate next steps")
     bullet(doc, "fix the local-model size limit so full pages are analysed "
-                "without manual trimming", bold_lead="Engineering — ")
+                "without manual trimming", bold_lead="Engineering: ")
     bullet(doc, "put the dark-web access configuration under supervision so it "
-                "recovers automatically after a restart", bold_lead="Operations — ")
+                "recovers automatically after a restart", bold_lead="Operations: ")
     bullet(doc, "run one live case with a named analyst reviewer and publish the "
-                "result to the channel end to end", bold_lead="Validation — ")
+                "result to the channel end to end", bold_lead="Validation: ")
 
     # ================================================== appendix
-    h1(doc, "Appendix A — Command reference", page_break=True)
+    h1(doc, "Appendix A: Command reference", page_break=True)
 
     add_table(
         doc,
@@ -1156,7 +1218,7 @@ def build() -> None:
             ["Start the display", "tools/start.sh"],
             ["Start with a public link", "tools/start.sh --public"],
             ["Run a full case", "tools/run-case.sh cases/<CASE>/collection/tasking-brief.md"],
-            ["Run a case and publish", "… --telegram   (or --no-telegram)"],
+            ["Run a case and publish", "... --telegram   (or --no-telegram)"],
             ["Check a finished case", "python3 tools/validate-case.py --newest"],
             ["Diagnose a run", "python3 tools/retrospective.py --newest"],
             ["Propose a lesson", "python3 tools/learn.py propose --case <CASE>"],
@@ -1170,7 +1232,7 @@ def build() -> None:
         font=9,
     )
 
-    h1(doc, "Appendix B — Glossary")
+    h1(doc, "Appendix B: Glossary")
 
     add_table(
         doc,
