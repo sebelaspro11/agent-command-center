@@ -15,6 +15,7 @@ of them. Nothing here was executed; every file was read before it was copied.
 | 6 | `github.com/nimrodfisher/data-analytics-skills` | MIT | **accepted** | `skills/reporting/references/` (3 skills) |
 | 7 | `github.com/JuliusBrussee/caveman` | Apache-2.0 | **partial** | `skills/caveman/`, `skills/ultracave/`, `skills/megacave/` (output-style only) |
 | 8 | `github.com/JacobJandon/OnionClaw` | Apache-2.0 | **accepted** | `tools/onionclaw/vendor/` (engine), `skills/darkweb/` (boundaries) |
+| 9 | `github.com/frangelbarrera/osint-agent-skills` | MIT | **partial** | `skills/lead-analyst/references/structured-analysis.md` (2 methodologies, rewritten), `templates/tasking-brief.md` |
 
 ## Role mapping
 
@@ -161,3 +162,36 @@ telemetry, no `eval`/`exec` on remote data, no CAPTCHA-bypass logic. **What was
 found broken:** the leak-site collector 404s against the current
 `api.ransomware.live` endpoint, and the engine does not consult `robots.txt`.
 Full trail: `tools/onionclaw/PROVENANCE.md`.
+
+## Partial: `frangelbarrera/osint-agent-skills`
+
+MIT, © 2026 Frangel Raúl Crespo Barrera, v1.6.0 at commit `5d4bc7b`, added
+2026-12-04. 117 files of OSINT methodology, ethics and templates.
+
+**Scope taken:** two methodologies — the three structured analytic techniques
+(Key Assumptions Check, Analysis of Competing Hypotheses, Devil's Advocacy) and
+the Phase 1 planning discipline from the intelligence cycle. Both rewritten for
+this workspace; nothing copied verbatim.
+
+**Scope refused:** 22 of the 44 `knowledge/` files — half of it — teach
+re-identification, breach-data retrieval, or phone-to-person and
+username-to-identity correlation. Also refused: the whole of `tools/`,
+`templates/`, `scripts/`, `integrations/` and `system-prompt.md`.
+
+**Why the refusal is absolute rather than selective.** The repository's ethics
+chapter is unusually strong — its anti-hallucination file states the same
+principle this workspace holds. But `ethics/` and `docs/` contain **no
+prohibition on re-identification**; the model is jurisdiction-based, permitting
+facial recognition where "the jurisdiction permits" it and for "journalist
+verification of a public figure". This workspace prohibits it outright. A method
+forbidden unconditionally cannot be adopted from a source that permits it
+conditionally.
+
+**Three corrections, not preferences.** Their confidence scale defines
+"Probable" as a single uncorroborated source, which would reverse this
+workspace's single-source cap at Low. Their Devil's Advocacy downgrades
+confidence, which would make the Lead overrule the grader. Their techniques
+assume one analyst who grades and reports, where this workspace separates those
+roles — so the outputs are handed to Reporting, not written by the Lead.
+
+Full trail: `skills/lead-analyst/references/PROVENANCE-adopted-techniques.md`.

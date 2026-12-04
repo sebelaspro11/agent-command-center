@@ -6,6 +6,21 @@
 **Opened (UTC):** <YYYY-MM-DD>
 **Authority for this run:** <who asked, and for what>
 
+## Objective
+
+<State the investigation as ONE question, ending in a question mark. A topic is
+not an objective. "Investigate company X" cannot be answered; "Did company X
+disclose the incident before the data appeared on a leak site?" can. If you
+cannot phrase it as a question, the scope is not yet defined.>
+
+**Out of scope for this run:** <the adjacent questions you are deliberately not
+answering. Naming them stops scope creep, and lets a reader see what the report
+was never asked to cover.>
+
+**Definition of done:** <what a reader must be able to do with the report. One
+or two sentences. "A reviewer can decide whether to escalate to legal" is
+usable; "the case is complete" is not.>
+
 ## Why this target
 
 <Why this case, why now, and which disciplines it exercises. If the target

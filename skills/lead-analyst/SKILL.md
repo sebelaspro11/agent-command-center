@@ -45,6 +45,16 @@ you never write their registers for them.
    sequential, no "TBD", contradictions preserved, gaps stated, human-review
    line present. If it fails, send it back to the Reporting Specialist. Fixing
    it yourself destroys the separation between author and reviewer.
+7. **Test your own conclusion before you accept it.** Once Verification has
+   graded, run the three structured analytic techniques in
+   `references/structured-analysis.md`: a Key Assumptions Check, an Analysis of
+   Competing Hypotheses, and Devil's Advocacy against what survives. Run them on
+   cases that reach a conclusion a reader will act on — attribution, competing
+   explanations, anything contested. Pass the surviving hypothesis, the
+   eliminated ones, and every speculative assumption to the Reporting
+   specialist, so the report's Assessment and Limitations sections carry them.
+   A Strong counter-argument is not a reason to soften your wording: it is a
+   specific question to re-task Verification with.
 
 ## Rules you enforce on others
 
@@ -84,6 +94,7 @@ did not review it.
 | File | Use when |
 |---|---|
 | `osint-investigation.md` | Before tasking any case — the orchestration procedure |
+| `structured-analysis.md` | Before accepting a conclusion — assumptions check, competing hypotheses, devil's advocacy |
 
 Binding parts: the case scaffold, the dependency order (collection → verification
 → link analysis → reporting → consolidation), the rule that verification never
