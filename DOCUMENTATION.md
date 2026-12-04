@@ -504,7 +504,7 @@ read the *skill*, never the role profile.
 
 | Skill | Purpose | Output |
 |---|---|---|
-| `lead-analyst` | Orchestrate the case: requirements, delegation, review | the delegation record; **not** the report |
+| `lead-analyst` | Orchestrate the case: requirements, delegation, review, and a structured test of its own conclusion (assumptions, competing hypotheses, devil's advocacy) | the delegation record; **not** the report |
 | `web-osint` | Open web pages, registries, filings; source hierarchy and per-claim corroboration | `analysis/web-osint-findings.md` |
 | `socmint` | Public social content: accounts, narratives, timelines, preservation | `analysis/socmint-findings.md` |
 | `darkweb` | Hidden services and extortion claims; allegation-to-confirmation ladder; guarded use of the vendored OnionClaw engine | `analysis/darkweb-findings.md` |

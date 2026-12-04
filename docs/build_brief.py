@@ -37,8 +37,8 @@ DOC_TITLE = "OSINT Command Centre"
 DOC_SUB = "Capability Briefing for Executive Review"
 CLASSIFICATION = "INTERNAL"
 AUTHOR = "Intelligence Engineering"
-PREPARED = date(2026, 12, 3)
-VERSION = "1.0"
+PREPARED = date(2026, 12, 4)
+VERSION = "1.1"
 
 
 # ---------------------------------------------------------------- helpers
@@ -313,7 +313,7 @@ def build() -> None:
     ft.rows[0].cells[2].width = Cm(6.2)
     fixed_layout(ft)
     c1, c2, c3 = ft.rows[0].cells
-    cell_text(c1, f"v{VERSION} · {PREPARED:%d %B %Y}", size=8, color=GREY)
+    cell_text(c1, f"v{VERSION} · {PREPARED.day} {PREPARED:%B %Y}", size=8, color=GREY)
     cell_text(c2, CLASSIFICATION, size=8, color=GREY,
               align=WD_ALIGN_PARAGRAPH.CENTER)
     p3 = c3.paragraphs[0]
@@ -380,7 +380,7 @@ def build() -> None:
     rows = [
         ("Prepared for", "Executive leadership"),
         ("Prepared by", AUTHOR),
-        ("Date", f"{PREPARED:%d %B %Y}"),
+        ("Date", f"{PREPARED.day} {PREPARED:%B %Y}"),
         ("Briefing length", "15 minutes (running order on page 2)"),
         ("Classification", f"{CLASSIFICATION} — not for external distribution"),
     ]
@@ -401,7 +401,7 @@ def build() -> None:
          "The brief is written to be spoken, not read aloud verbatim. Two parts "
          "are timed differently and should be called out to the audience:")
 
-    bullet(doc, "sections 1–3 and 5–9, about nine minutes at a normal pace. "
+    bullet(doc, "sections 1–3 and 5–9, about ten minutes at a normal pace. "
                 "This is the spoken brief.",
            bold_lead="Spoken — ")
     bullet(doc, "section 4.3, about six minutes of reading if taken aloud. "
@@ -594,8 +594,9 @@ def build() -> None:
             ["Lead analyst", "Requirements, sequencing, review, the case "
              "recommendation",
              "Reads the brief, confirms the requirement set, delegates in three "
-             "batches, opens and checks every artefact returned",
-             "Collect, grade, or write the report"],
+             "batches, opens and checks every artefact returned, and tests its "
+             "own conclusion with three structured analytic techniques",
+             "Collect, grade, write the report, or adjust a confidence value"],
             ["Web OSINT", "Documentary findings",
              "Open web pages, registries, filings; source hierarchy; per-claim "
              "corroboration; query log so a gap can be audited",
@@ -676,8 +677,8 @@ def build() -> None:
          "starts work, plus reference material vendored from public sources. The "
          "sources are listed with the URL each was taken from and the licence it "
          "carries, so a reader can check the provenance of any procedure the "
-         "system follows. All thirteen links were tested and returned a valid "
-         "response on 3 December 2026.")
+         "system follows. Every link was tested and returned a valid response "
+         "on 4 December 2026.")
 
     body(doc,
          "Two points of honesty about the table. First, the Lead's reference is "
@@ -694,13 +695,17 @@ def build() -> None:
             "summary":
                 "Runs the case. Reads the tasking brief, confirms the requirement "
                 "set before any collection is spent, delegates six specialists in "
-                "three batches, and reviews every artefact returned. It is "
-                "explicitly forbidden from writing the report, because doing so "
-                "would remove the reviewer.",
+                "three batches, and reviews every artefact returned. Before "
+                "accepting a conclusion it tests that conclusion against "
+                "competing explanations rather than defending the first one it "
+                "reached. It is explicitly forbidden from writing the report, "
+                "because doing so would remove the reviewer.",
             "caps": [
-                "Turns a written brief into numbered requirements with one owner each",
+                "Turns a brief into numbered requirements with one owner each, and an objective stated as a single answerable question",
                 "Sequences work by dependency: collection, then grading, then linking, then reporting",
                 "Opens and checks each returned artefact rather than trusting the child's summary",
+                "Tests its own conclusion: assumption check, competing hypotheses, and a devil's-advocacy pass",
+                "Turns a strong counter-argument into a re-tasking of Verification, never into softened wording",
                 "Produces the delegation record: who ran, what they delivered, what the review found",
             ],
             "skill": "skills/lead-analyst/SKILL.md",
@@ -708,6 +713,9 @@ def build() -> None:
                 ["osint-investigation.md",
                  "No public URL — shipped with the agent runtime",
                  "MIT (bundled)"],
+                ["structured-analysis.md",
+                 "https://github.com/frangelbarrera/osint-agent-skills",
+                 "MIT — 2 of 117 files; rewritten"],
             ],
         },
         {
@@ -905,9 +913,11 @@ def build() -> None:
         ["Phase", "What happens", "Gate to proceed"],
         [
             ["1. Tasking brief",
-             "The lead reads a written brief: target, constraints, numbered "
-             "requirements, one owner per requirement",
-             "Requirements confirmed; anything unanswerable is declared now"],
+             "The lead reads a written brief: the objective as a single "
+             "question, what is deliberately out of scope, constraints, and "
+             "numbered requirements with one owner each",
+             "Requirements confirmed and the objective answerable; anything "
+             "unanswerable is declared now"],
             ["2. Collection (3 agents in parallel)",
              "Web, social and dark web specialists collect against their assigned "
              "requirements and write findings registers",
@@ -921,9 +931,12 @@ def build() -> None:
              "Report written to the case folder"],
             ["5. Review",
              "The lead opens the report and checks coverage, identifiers, "
-             "sources, contradictions, gaps and the review line",
-             "Failing work returns to the reporting specialist — the lead does "
-             "not rewrite it"],
+             "sources, contradictions, gaps and the review line. On cases that "
+             "reach an actionable conclusion it also runs an assumption check, "
+             "a competing-hypotheses analysis and a devil's-advocacy pass",
+             "Failing work returns to the reporting specialist; a strong "
+             "counter-argument returns to verification. The lead rewrites "
+             "neither"],
         ],
         widths=[3.6, 7.6, 5.2],
         font=8.8,
@@ -1051,8 +1064,12 @@ def build() -> None:
             ["Open-web and social collection", "Working",
              "Findings registers with cited, hashed captures"],
             ["Dark-web search and fetch", "Working",
-             "Hidden services searched and fetched over Tor; a live specialist "
-             "run returned real ransomware-tracking sites"],
+             "Hidden services searched and fetched over Tor through obfs4 "
+             "bridges; a live specialist run returned real ransomware-tracking "
+             "sites and fetched one at HTTP 200"],
+            ["Structured analysis by the Lead", "Working, unenforced",
+             "Three techniques available and read correctly by a live run; "
+             "compliance is prompt-level, not checked by the validator"],
             ["Clearnet threat feeds", "Working",
              "1,810 known-exploited vulnerabilities; 100 recent leak-site "
              "victims; 1,145 group infrastructure records, in one sweep"],
@@ -1084,6 +1101,10 @@ def build() -> None:
                 "larger model", bold_lead="Model capacity — ")
     bullet(doc, "a run is bounded by a delegation budget, so very large cases "
                 "need the final reporting step run separately", bold_lead="Delegation budget — ")
+    bullet(doc, "the structured analytic techniques are written guidance, not a "
+                "gate. A lead under budget pressure can skip them, and the "
+                "validator would not notice. Enforcing them would mean requiring "
+                "the analysis in the delegation record", bold_lead="Analysis discipline — ")
 
     callout(doc, "Maturity statement.",
             "This is a working prototype with real, measured output, not a "
