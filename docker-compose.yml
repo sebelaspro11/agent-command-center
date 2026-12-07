@@ -11,6 +11,13 @@
 #            to the agent container. Safe to expose.
 #
 # The split means the component reachable from outside has no secrets in it.
+#
+# Public access is opt-in and goes through a third container:
+#   docker compose --profile public up -d --build
+#   tunnel - cloudflared, an outbound-only tunnel. Cloudflare terminates TLS
+#            and Cloudflare Access enforces login before any request reaches
+#            `web`. Nothing is published to the host, so there is no port to
+#            open on the VM. See docker/README.md, "Public access".
 
 name: osint-command-centre
 
@@ -63,9 +70,36 @@ services:
       dockerfile: docker/web/Dockerfile
     image: osint-command-centre/web:latest
     ports:
-      - "${OSINT_HTTP_PORT:-8080}:80"
+      # Loopback only. The dashboard has no login of its own, so the published
+      # port must not answer the LAN. For a public URL use the `tunnel`
+      # profile below instead of widening this binding.
+      - "127.0.0.1:${OSINT_HTTP_PORT:-8080}:80"
     depends_on:
       agent:
+        condition: service_started
+    restart: unless-stopped
+
+  # Outbound-only public access. Start with:
+  #
+  #   docker compose --env-file docker/.env --profile public up -d --build
+  #
+  # The token names a remotely-managed tunnel; its ingress (hostname -> web:80)
+  # and the Access policy are configured in the Cloudflare dashboard, not here.
+  # Only this one value is passed in: compose substitutes it from the env file
+  # named on the command line, so the model keys and the tasking token stay in
+  # `agent` and never enter the container with the outbound tunnel. cloudflared
+  # reads TUNNEL_TOKEN itself, which is why the command carries no --token.
+  # Without a token the container exits with "Provided Tunnel token is not
+  # valid", and nothing else is affected because the service only exists under
+  # this profile.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["public"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      web:
         condition: service_started
     restart: unless-stopped
 

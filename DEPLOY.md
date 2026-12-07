@@ -303,7 +303,11 @@ grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/cf.log | head -1
 ```
 
 For anything beyond a demo, put the frontend behind a reverse proxy you control
-with TLS **and authentication**, and keep the backend on loopback.
+with TLS **and authentication**, and keep the backend on loopback. In the Docker
+packaging this is built in: the `tunnel` profile runs cloudflared outbound-only,
+nothing binds beyond loopback, and Cloudflare Access enforces login. See
+`docker/README.md`, "Public access". The steps below are the host-install
+(no Docker) equivalent.
 
 Security posture, unchanged from the reference host and worth stating plainly:
 the dashboard has **no login**. Anyone with the URL sees every agent's status,

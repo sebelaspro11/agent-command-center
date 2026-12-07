@@ -1,7 +1,8 @@
 # Running the whole command centre in Docker
 
 One `docker compose up` gives you the agent runtime, the 3D dashboard, browser
-tasking, case runs, report presentation and Telegram delivery. Two containers.
+tasking, case runs, report presentation and Telegram delivery. Two containers,
+plus an optional third for a public URL.
 
 ## What runs where
 
@@ -120,6 +121,55 @@ If `/api/status` responds but every station stays `IDLE` after a run, the plugin
 and the backend disagree about the event file. Both read
 `OSINT_DASHBOARD_EVENT_FILE`, which compose sets to a single path for both.
 
+## Public access: Cloudflare Tunnel + Access (optional)
+
+The default install publishes `web` on **127.0.0.1 only**. To reach it from
+another machine, do not widen that binding: start the `tunnel` profile, which
+makes an outbound-only connection to Cloudflare. TLS terminates at Cloudflare
+and Cloudflare Access requires a login before a request ever reaches nginx.
+
+```bash
+# 1. Cloudflare Zero Trust -> Networks -> Tunnels -> Create a tunnel
+#    (choose the Docker connector; it prints a token)
+# 2. Public hostname on that tunnel:  osint.example.com  ->  HTTP  ->  web:80
+#    `web` resolves because cloudflared joins the compose network.
+# 3. Zero Trust -> Access -> Applications -> Add self-hosted application
+#    on the same hostname, with a policy (email OTP or your IdP).
+
+# 4. put the token in docker/.env and start the profile
+echo 'TUNNEL_TOKEN=eyJ...' >> docker/.env      # or edit it in place
+docker compose --env-file docker/.env --profile public up -d --build
+
+docker compose --env-file docker/.env --profile public logs -f tunnel
+curl -sI https://osint.example.com/health       # 302 to the Access login until you sign in
+```
+
+What each layer is doing:
+
+| Layer | Job | Consequence if skipped |
+|---|---|---|
+| Cloudflare edge | TLS certificate for the hostname | Plain HTTP across the internet |
+| Tunnel | No inbound port on the host; cloudflared dials out | You must open 80/443 and patch a proxy |
+| Access | Login in front of every path, `/api` and `/ws` included | Anyone with the URL sees agent status, tool names and session IDs |
+
+WebSockets pass through Cloudflare and Access by default; the browser sends the
+Access cookie on the `/ws` handshake. Check it the honest way: with a signed-in
+session the robots should move; in a private window the page should redirect to
+the login instead of connecting.
+
+Notes:
+
+- `TUNNEL_TOKEN` reaches only the tunnel container, never `agent`; the model key
+  and tasking token never reach the tunnel. It lives in `docker/.env` (mode 600,
+  gitignored, excluded from images), which is why the `--env-file` flag is on
+  every profile command — compose does not read `docker/.env` on its own.
+- The tunnel is **not** authentication. A tunnelled hostname without an Access
+  application is a public dashboard.
+- If the host sleeps or pauses, the tunnel drops with it. `restart:
+  unless-stopped` reconnects when Docker starts again.
+- Stop public access without stopping the stack: `docker compose --env-file
+  docker/.env --profile public stop tunnel`.
+
 ## Volumes and what they hold
 
 | Volume | Contents | Losing it costs |
@@ -163,10 +213,10 @@ the container runs as root rather than an unprivileged user.
 - **Runs as root.** The gateway writes its profile and the backend signals
   processes. A non-root user is possible but requires a user namespace and a
   `--userns` mapping; it is not the default and has not been tested here.
-- **No TLS.** `web` serves plain HTTP on port 8080. Put it behind a reverse proxy
-  with TLS and authentication before exposing it beyond localhost — the dashboard
-  has **no login of its own**, and a public link exposes agent status, tool names
-  and session identifiers.
+- **No login in the app.** `web` binds to loopback and serves plain HTTP on
+  port 8080. For a public URL use the `tunnel` profile above, with Cloudflare
+  Access in front; the dashboard exposes agent status, tool names and session
+  identifiers, so a bare URL is not safe to share.
 - **One process set per container.** If the gateway dies, the entrypoint stops the
   container so a restart policy brings the whole stack back, rather than leaving
   a backend serving state nothing updates.
