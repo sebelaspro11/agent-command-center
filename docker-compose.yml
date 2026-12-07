@@ -1,0 +1,73 @@
+# OSINT Command Centre — full stack in Docker.
+#
+#   cp docker/.env.example docker/.env      # then edit, add your keys
+#   docker compose -f docker-compose.yml up -d --build
+#   open http://localhost:8080
+#
+# Two containers, deliberately:
+#   agent  - Hermes runtime, the workspace, and the FastAPI backend. Holds the
+#            API keys and the case data. Not published to the host.
+#   web    - nginx serving the built 3D frontend, proxying /api, /ws and /health
+#            to the agent container. Safe to expose.
+#
+# The split means the component reachable from outside has no secrets in it.
+
+name: osint-command-centre
+
+services:
+  agent:
+    build:
+      context: .
+      dockerfile: docker/agent/Dockerfile
+    image: osint-command-centre/agent:latest
+    env_file:
+      - ./docker/.env
+    environment:
+      # Paths inside the container. These override anything in the env file so
+      # the mounted volumes and the code agree.
+      OSINT_WORKSPACE: /opt/osint-intelligence
+      OSINT_DASHBOARD_DIR: /opt/osint-intelligence/dashboard
+      OSINT_DASHBOARD_EVENT_FILE: /opt/osint-intelligence/dashboard/backend/data/hermes-events.jsonl
+      HERMES_HOME: /opt/data
+      OSINT_BACKEND_HOST: 0.0.0.0
+      OSINT_BACKEND_PORT: "8000"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      # Hermes profile: config, auth, plugins, sessions. /opt/data is the
+      # official image's HERMES_HOME, so mounting here keeps its user mapping
+      # and permissions working. Losing this means re-onboarding the agent.
+      - hermes-home:/opt/data
+      # Case work: the intelligence product. Named volume so `down` does not
+      # destroy it; back it up, it is the deliverable.
+      - ./cases:/opt/osint-intelligence/cases
+      - ./logs:/opt/osint-intelligence/logs
+      - ./dashboard/backend/data:/opt/osint-intelligence/dashboard/backend/data
+      # Learning proposals are written by the self-learning loop.
+      - ./learning:/opt/osint-intelligence/learning
+    # Not published: only the web container talks to it, over the compose
+    # network. Comment the next line in only for direct API debugging.
+    # ports:
+    #   - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    image: osint-command-centre/web:latest
+    ports:
+      - "${OSINT_HTTP_PORT:-8080}:80"
+    depends_on:
+      agent:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  hermes-home:

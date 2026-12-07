@@ -51,6 +51,13 @@ tools/run-case.sh cases/MY-CASE-2026/collection/tasking-brief.md
 
 A new host from zero: [`DEPLOY.md`](DEPLOY.md).
 
+Everything in Docker, including the agent runtime: [`docker/README.md`](docker/README.md).
+
+```bash
+cp docker/.env.example docker/.env   # add one model API key
+docker compose up -d --build
+```
+
 ## Documentation map
 
 | Document | Read it for |

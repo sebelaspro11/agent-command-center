@@ -94,6 +94,22 @@ delegation:
 The default fan-out is 3. `tools/run-case.sh` delegates six specialists; with a
 limit of 3 it falls back to smaller batches, which is slower but still correct.
 
+## 3b. Or run the whole stack in Docker
+
+Everything below (sections 4 to 8) is for a host install. If you would rather run
+the agent, the dashboard, tasking and Telegram delivery as containers, use the
+packaging in `docker/` instead:
+
+```bash
+cp docker/.env.example docker/.env   # then add a model key
+docker compose up -d --build
+open http://localhost:8080
+```
+
+That path is self-contained and skips steps 4 to 8. See `docker/README.md` for
+the two-container layout, the three keys and what each one disables when unset,
+and the known limits of the packaging.
+
 ## 4. Prepare Python, Node and the plugin
 
 ```bash

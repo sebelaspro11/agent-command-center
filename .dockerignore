@@ -1,0 +1,27 @@
+# Build context exclusions. The images copy the repo in, so anything large,
+# generated, or secret must stay out — a 40 MB binary and a 300 MB node_modules
+# would slow every rebuild, and a stray .env would bake a key into a layer.
+.git
+.gitignore
+node_modules
+**/node_modules
+**/venv
+**/__pycache__
+**/*.pyc
+.tmp
+.codewhale
+.agents
+.claude
+.hermes
+logs
+docs/*.docx
+**/*.env
+cases
+tudm-drug-cases
+learning/proposals
+dashboard/frontend/dist
+dashboard/backend/data
+tools/onionclaw/vendor/.env
+tools/onionclaw/venv
+*.usage.json
+tools/bin/cloudflared
