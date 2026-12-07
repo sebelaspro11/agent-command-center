@@ -51,12 +51,39 @@ tools/run-case.sh cases/MY-CASE-2026/collection/tasking-brief.md
 
 A new host from zero: [`DEPLOY.md`](DEPLOY.md).
 
-Everything in Docker, including the agent runtime: [`docker/README.md`](docker/README.md).
+### Everything in Docker
+
+The whole stack — agent runtime, dashboard, browser tasking, case runs — runs in
+two containers (plus an optional third for a public URL) and needs nothing
+installed on the host but Docker. Full reference:
+[`docker/README.md`](docker/README.md). The short version: needs Docker with the
+Compose v2 plugin and about 10 GB of free disk.
 
 ```bash
-cp docker/.env.example docker/.env   # add one model API key
-docker compose up -d --build
+git clone https://github.com/sebelaspro11/agent-command-center.git
+cd agent-command-center
+
+cp docker/.env.example docker/.env
+chmod 600 docker/.env
+ln -sf docker/.env .env                # so `docker compose` reads it
+$EDITOR docker/.env                    # put your model API key here
+
+docker compose up -d --build           # first build: budget 10-20 minutes
+open http://localhost:8080
 ```
+
+**Where the API key goes:** in `docker/.env`, one line, no quotes:
+
+```
+DEEPSEEK_API_KEY=sk-...
+```
+
+That file is the only place. It is gitignored, excluded from image builds, and
+mounted nowhere: the agent container reads it from its environment and copies the
+provider keys into its own private profile at start. Use `OPENROUTER_API_KEY`,
+`ANTHROPIC_API_KEY` or `OPENAI_API_KEY` instead if you prefer another provider —
+then also change `HERMES_PROVIDER` and `HERMES_MODEL` on the two lines above it.
+Step-by-step operation and troubleshooting: [`docker/README.md`](docker/README.md).
 
 ## Documentation map
 

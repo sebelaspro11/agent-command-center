@@ -7,7 +7,7 @@ plus an optional third for a public URL.
 ## What runs where
 
 ```
-                host :8080
+                host 127.0.0.1:8080
                     │
         ┌───────────▼────────────┐
         │  web (nginx)           │  static 3D frontend, no secrets
@@ -26,26 +26,205 @@ The split is deliberate. The container reachable from outside holds only static
 files and a proxy config. Every secret, the agent runtime and the case data sit
 in the container with no published port.
 
-## Quick start
+## Operate it, step by step
+
+Follow these in order. Steps 1-4 are one-time setup; steps 5-9 are the daily
+loop.
+
+### Step 0 — what the host needs
+
+- Docker Engine 24 or newer, with the Compose v2 plugin (`docker compose version`).
+- **About 10 GB of free disk, 15 GB to be comfortable.** The Hermes base image is
+  4.7 GB, the first start writes about 0.5 GB into the agent's profile volume, and
+  the build cache reaches roughly 2 GB. Check with `df -h /var/lib/docker` or
+  `docker system df` before you start, not after the pull fails.
+- Outbound internet on first start: the build pulls images and Python packages,
+  and the agent's first boot prepares its own runtime.
+- No Node, Python or Hermes on the host. Everything is inside the images.
+
+### Step 1 — get the code
+
+```bash
+git clone https://github.com/sebelaspro11/agent-command-center.git
+cd agent-command-center
+```
+
+`cases/` is gitignored, so a fresh clone starts with an empty case tree. Copy an
+existing `cases/` directory over separately if you want the earlier work.
+
+### Step 2 — create the environment file
 
 ```bash
 cp docker/.env.example docker/.env
 chmod 600 docker/.env
-$EDITOR docker/.env          # at minimum: one model API key
-
-docker compose up -d --build
-docker compose logs -f agent | head -40
+ln -sf docker/.env .env
 ```
 
-Open <http://localhost:8080>. You should see the floor with eight desks. Give an
-instruction from the Tasking panel only if you set `OSINT_TASKING_TOKEN`;
-otherwise use the CLI:
+`ln -sf` is not decoration. The compose file reads its settings (the published
+port, the tunnel token) from the project-root `.env`, while the agent container
+reads its keys from `docker/.env`. The symlink makes both the same file, so one
+edit updates both. Without it `OSINT_HTTP_PORT` in `docker/.env` is silently
+ignored and the app always comes up on 8080.
+
+### Step 3 — put the API key in `docker/.env`
+
+This is the only place a key is ever written by hand. Open the file:
 
 ```bash
-docker compose exec agent bash -lc 'cd /opt/osint-intelligence && hermes -z "Hello"'
+$EDITOR docker/.env
 ```
 
-## The three keys, and what each one does
+Near the top, under `1. Model key`, fill in the key on the matching line. No
+quotes, no `export`, no spaces around `=`:
+
+```
+HERMES_PROVIDER=deepseek
+HERMES_MODEL=deepseek-v4-flash
+DEEPSEEK_API_KEY=sk-your-key-here
+```
+
+One provider is enough. The file ships with DeepSeek active and several
+alternatives commented out. To use a different provider, comment out the DeepSeek
+block and uncomment exactly one other block — changing the key alone is not
+enough, because `HERMES_PROVIDER` and `HERMES_MODEL` must name that provider:
+
+```
+#HERMES_PROVIDER=deepseek
+#HERMES_MODEL=deepseek-v4-flash
+#DEEPSEEK_API_KEY=
+
+HERMES_PROVIDER=openrouter
+HERMES_MODEL=anthropic/claude-sonnet-4
+OPENROUTER_API_KEY=sk-or-...
+```
+
+Two optional keys live further down and can stay empty:
+
+- `OSINT_TASKING_TOKEN` — generate with `openssl rand -hex 32` to enable the
+  browser Tasking panel. Empty is the safe default: tasking returns 503.
+- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` — only for pushing reports to a
+  channel.
+
+What happens to the key: compose passes the file to the agent container as
+environment variables; on start the entrypoint copies the provider keys into
+`$HERMES_HOME/.env` inside the `hermes-home` volume (mode 600, owned by `hermes`)
+and generates `config.yaml` from `HERMES_PROVIDER` / `HERMES_MODEL`. The key is
+never in an image layer, because `.dockerignore` and `.gitignore` both exclude
+`**/*.env`. `docker history` on the built image shows no key.
+
+Do not commit `docker/.env`, and do not paste the key into the compose file.
+
+### Step 4 — build and start
+
+```bash
+docker compose up -d --build
+```
+
+The first build is dominated by the 4.7 GB Hermes base image pull; budget 10-20
+minutes on a fast link. It also installs two Python virtual environments and
+builds the frontend with `npm ci`. Later builds reuse the cache and take under a
+minute unless the base changed.
+
+Watch the agent come up:
+
+```bash
+docker compose logs -f agent
+```
+
+Expect, in order: `no config.yaml ... generating a minimal one`, `plugin
+installed`, `gateway up`, `starting backend`. When the log goes quiet, press
+Ctrl-C — that stops the log view, not the container.
+
+### Step 5 — open it and check it is alive
+
+Open <http://localhost:8080>. You should see the floor with eight desks. Then:
+
+```bash
+curl -s http://localhost:8080/health            # {"status":"online",...}
+curl -s http://localhost:8080/api/status | head -c 300   # 8 stations, IDLE
+```
+
+Check the key actually works — this spends one model call and is the only test
+that proves the key is right:
+
+```bash
+docker compose exec agent hermes -z "Reply with the single word OK"
+```
+
+An `OK` means provider, model and key agree. If it fails, see Troubleshooting at
+the end of this file.
+
+Note the form: no `bash -lc`. A login shell on a Debian-based image resets `PATH`
+and drops `/opt/hermes/bin`, so the login-shell variant fails with `hermes:
+command not found` even though the agent is installed.
+
+### Step 6 — run an investigation
+
+A case needs a brief. Create the directory and copy the template:
+
+```bash
+docker compose exec agent sh -c '
+  mkdir -p cases/MY-CASE-2026/{collection,analysis,evidence,reports} &&
+  cp templates/tasking-brief.md cases/MY-CASE-2026/collection/tasking-brief.md'
+```
+
+Edit the brief on the host — `cases/` is bind-mounted, so the file is the same:
+
+```bash
+$EDITOR cases/MY-CASE-2026/collection/tasking-brief.md
+```
+
+Run it:
+
+```bash
+docker compose exec agent \
+  /opt/osint-intelligence/tools/run-case.sh \
+  /opt/osint-intelligence/cases/MY-CASE-2026/collection/tasking-brief.md
+```
+
+Add `--telegram` to push the finished report to the configured channel. The
+written product appears on the host at
+`cases/MY-CASE-2026/reports/MY-CASE-2026-report.md`; the robots on screen change
+state as the run progresses.
+
+### Step 7 — the daily controls
+
+```bash
+docker compose ps                     # what is up, and health
+docker compose logs -f agent          # follow the agent
+docker compose restart agent          # restart without changing config
+docker compose stop                   # stop, keep everything
+docker compose start                  # start again, no rebuild
+docker compose down                   # remove containers, keep volumes
+```
+
+After editing `docker/.env`, `docker compose restart agent` is **not** enough:
+restart reuses the container's original environment. Use
+`docker compose up -d --force-recreate agent`, which recreates the container from
+the file. The same applies to a changed `OSINT_HTTP_PORT`, with `web` as the
+service name. `docker compose ps` shows the recreate happened.
+
+### Step 8 — update
+
+```bash
+git pull
+docker compose build agent web
+docker compose up -d
+```
+
+Code is rebuilt; `cases/`, `logs/` and the `hermes-home` volume are untouched.
+
+### Step 9 — remove it
+
+```bash
+docker compose down            # keeps cases, logs, hermes-home
+docker compose down -v         # also deletes the hermes-home volume
+```
+
+`down -v` destroys the agent's config, auth and sessions: you will re-enter keys
+and re-onboard. `cases/` is a host bind mount, so it survives both.
+
+## Where each key goes, in one table
 
 | Variable | Needed for | Consequence if unset |
 |---|---|---|
@@ -63,25 +242,6 @@ container environment. It is not baked into an image layer: `.dockerignore` and
 `.gitignore` both exclude `**/*.env`, so `docker history` on the built image shows
 no key.
 
-## Running a case
-
-```bash
-# a case needs a brief; the template is tracked
-docker compose exec agent bash -lc '
-  cd /opt/osint-intelligence &&
-  mkdir -p cases/MY-CASE-2026/{collection,analysis,evidence,reports} &&
-  cp templates/tasking-brief.md cases/MY-CASE-2026/collection/tasking-brief.md'
-
-$EDITOR cases/MY-CASE-2026/collection/tasking-brief.md   # on the host
-
-docker compose exec agent bash -lc '
-  cd /opt/osint-intelligence &&
-  tools/run-case.sh cases/MY-CASE-2026/collection/tasking-brief.md --telegram'
-```
-
-`cases/` is bind-mounted from the host, so the report appears at
-`./cases/MY-CASE-2026/reports/` and survives `docker compose down -v`.
-
 ## Dark-web collection
 
 Direct Tor relay traffic is filtered on many networks, and this container ships
@@ -95,8 +255,7 @@ OSINT_START_BRIDGE_TOR=1
 Then `docker compose up -d --force-recreate agent`. Check what you got:
 
 ```bash
-docker compose exec agent bash -lc \
-  'cd /opt/osint-intelligence && python3 tools/onionclaw/oc.py status'
+docker compose exec agent python3 /opt/osint-intelligence/tools/onionclaw/oc.py status
 ```
 
 `UP` means a circuit exists. `WEDGED` means Tor runs but its relays are
@@ -104,7 +263,9 @@ unreachable, and every `.onion` command will refuse rather than stall. Whether
 bridge traffic is acceptable on your network is a policy decision; the image does
 not assume it.
 
-## Verifying a deployment
+## Smoke test after any change
+
+Run these three after an update, a restart or a config edit:
 
 ```bash
 # backend health, through the published port
@@ -114,7 +275,7 @@ curl -s http://localhost:8080/health
 curl -s http://localhost:8080/api/status | head -c 400
 
 # does the agent actually answer? this spends one model call
-docker compose exec agent bash -lc 'hermes -z "Reply with the single word OK"'
+docker compose exec agent hermes -z "Reply with the single word OK"
 ```
 
 If `/api/status` responds but every station stays `IDLE` after a run, the plugin
@@ -138,9 +299,9 @@ and Cloudflare Access requires a login before a request ever reaches nginx.
 
 # 4. put the token in docker/.env and start the profile
 echo 'TUNNEL_TOKEN=eyJ...' >> docker/.env      # or edit it in place
-docker compose --env-file docker/.env --profile public up -d --build
+docker compose --profile public up -d --build
 
-docker compose --env-file docker/.env --profile public logs -f tunnel
+docker compose --profile public logs -f tunnel
 curl -sI https://osint.example.com/health       # 302 to the Access login until you sign in
 ```
 
@@ -161,14 +322,14 @@ Notes:
 
 - `TUNNEL_TOKEN` reaches only the tunnel container, never `agent`; the model key
   and tasking token never reach the tunnel. It lives in `docker/.env` (mode 600,
-  gitignored, excluded from images), which is why the `--env-file` flag is on
-  every profile command — compose does not read `docker/.env` on its own.
+  gitignored, excluded from images), which compose reads through the root `.env`
+  symlink from Step 2.
 - The tunnel is **not** authentication. A tunnelled hostname without an Access
   application is a public dashboard.
 - If the host sleeps or pauses, the tunnel drops with it. `restart:
   unless-stopped` reconnects when Docker starts again.
-- Stop public access without stopping the stack: `docker compose --env-file
-  docker/.env --profile public stop tunnel`.
+- Stop public access without stopping the stack: `docker compose --profile
+  public stop tunnel`.
 
 ## Volumes and what they hold
 
@@ -182,18 +343,9 @@ Notes:
 
 `docker compose down` keeps all of these. `down -v` removes the named volume.
 
-## Updating
-
-```bash
-git pull
-docker compose build agent web
-docker compose up -d
-```
-
-The images rebuild code, not data: `cases/` and `hermes-home` are volumes and are
-untouched.
-
 ## Operations
+
+Step 7 above is the daily loop; these are the rest of the toolbox.
 
 ```bash
 docker compose ps
@@ -236,6 +388,20 @@ disconnected.
 
 **Tasking returns 503.** `OSINT_TASKING_TOKEN` is unset. That is the intended
 default.
+
+**`env file .../docker/.env not found`.** Step 2 was skipped. Run:
+
+```bash
+cp docker/.env.example docker/.env
+chmod 600 docker/.env
+ln -sf docker/.env .env
+```
+
+Then add a key, as in Step 3.
+
+**Changed the key in `docker/.env` but the agent still fails.** The container kept
+the old environment. Run `docker compose up -d --force-recreate agent`; a plain
+`restart` does not apply env-file edits.
 
 **`hermes gateway status` says not running.** The gateway exited at start; read
 `docker compose exec agent cat /tmp/gateway.log`.

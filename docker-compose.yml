@@ -38,6 +38,11 @@ services:
       HERMES_HOME: /opt/data
       OSINT_BACKEND_HOST: 0.0.0.0
       OSINT_BACKEND_PORT: "8000"
+      # The frontend is served by the `web` container, so run-case.sh must not
+      # try to start a Vite dev server inside this one (there is no node_modules
+      # in the image). Without this the run prints a frontend FAILED line that
+      # is not a fault.
+      OSINT_SKIP_FRONTEND_CHECK: "1"
       PYTHONUNBUFFERED: "1"
     volumes:
       # Hermes profile: config, auth, plugins, sessions. /opt/data is the
@@ -81,8 +86,10 @@ services:
 
   # Outbound-only public access. Start with:
   #
-  #   docker compose --env-file docker/.env --profile public up -d --build
+  #   docker compose --profile public up -d --build
   #
+  # This needs the project-root `.env` that docker/README.md Step 2 creates as a
+  # symlink to docker/.env; compose reads TUNNEL_TOKEN from there.
   # The token names a remotely-managed tunnel; its ingress (hostname -> web:80)
   # and the Access policy are configured in the Cloudflare dashboard, not here.
   # Only this one value is passed in: compose substitutes it from the env file

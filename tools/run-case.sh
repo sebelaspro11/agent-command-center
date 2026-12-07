@@ -90,8 +90,17 @@ ensure() { # name, health-url, start-command
 
 ensure "backend"  "http://127.0.0.1:8000/health" \
   "cd '$DASH/backend' && setsid nohup ./venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 >/tmp/osint-backend.log 2>&1 </dev/null &"
-ensure "frontend" "http://127.0.0.1:5173/" \
-  "cd '$DASH/frontend' && setsid nohup npm run dev -- --host 0.0.0.0 --port 5173 >/tmp/osint-frontend.log 2>&1 </dev/null &"
+
+# In Docker the frontend is served by the `web` container on its own port, not by
+# a Vite dev server in this working tree. Trying to start one there fails (the
+# build context excludes node_modules) and prints a FAILED line that is not a
+# fault. Compose sets this to 1; a host install leaves it unset.
+if [[ "${OSINT_SKIP_FRONTEND_CHECK:-0}" == "1" ]]; then
+  echo "frontend check skipped (OSINT_SKIP_FRONTEND_CHECK=1; served by the web container)"
+else
+  ensure "frontend" "http://127.0.0.1:5173/" \
+    "cd '$DASH/frontend' && setsid nohup npm run dev -- --host 0.0.0.0 --port 5173 >/tmp/osint-frontend.log 2>&1 </dev/null &"
+fi
 
 EVENT_START=$(wc -l < "$EVENTS" 2>/dev/null || echo 0)
 echo "case:   $CASE"
